@@ -33,7 +33,7 @@
 | SCL | A5 |
 | INT | D10 (optional) |
 
-### RC Receiver (PPM Input)
+### RC Receiver (PWM Input)
 | Channel | Function | Arduino Pin |
 |---------|----------|-------------|
 | CH1 | Roll | D2 |
@@ -90,12 +90,15 @@ ESP32's boot strapping pins.
 |---|-----------|-----------|-----|-------------|
 | 1 | Flight Controller | Arduino Nano | 1 | $5 |
 | 2 | IMU Sensor | MPU6050 | 1 | $3 |
-| 3 | Barometer | BMP280 | 1 | $3 |
-| 4 | ESC | 30A Brushless | 4 | $24 |
-| 5 | Motor | 2212 1000KV | 4 | $28 |
-| 6 | Propeller | 10x4.5 | 4+4 | $6 |
-| 7 | Frame | 450mm Quad | 1 | $15 |
-| 8 | Battery | 3S 2200mAh LiPo | 1 | $18 |
-| 9 | RC Transmitter | FlySky FS-i6 | 1 | $45 |
-| 10 | RC Receiver | FS-iA6B | 1 | (included) |
-| | | | **Total** | **~$147** |
+| 3 | ESC | 30A Brushless | 4 | $24 |
+| 4 | Motor | 2212 1000KV | 4 | $28 |
+| 5 | Propeller | 10x4.5 | 4+4 | $6 |
+| 6 | Frame | 450mm Quad | 1 | $15 |
+| 7 | Battery | 3S 2200mAh LiPo | 1 | $18 |
+| 8 | RC Transmitter | FlySky FS-i6 | 1 | $45 |
+| 9 | RC Receiver | FS-iA6B | 1 | (included) |
+| | | | **Total** | **~$144** |
+
+The BMP280 barometer and GPS module shown in earlier project descriptions are
+not currently wired or read by the firmware. Adding them is planned, but this
+wiring diagram covers the sensors implemented today.
