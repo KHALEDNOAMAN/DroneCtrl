@@ -40,8 +40,7 @@ The control, estimation and safety code carries no Arduino dependency, so the sa
 - 🛰️ **Go ground station** with a live dashboard, Prometheus metrics and Kubernetes manifests, deployed to a kind cluster in CI
 - 🔌 **CAN telemetry frame encoding** with transfer counting and gap detection
 - 📈 **Flight log output and analysis plots**
-- 🗺️ **GPS waypoint navigation**
-- 🤖 **Waypoint autopilot** with cascaded guidance, velocity and attitude loops
+- 🤖 **Waypoint autopilot (simulator-only)**: cascaded guidance, velocity and attitude loops
 - 🎮 **Interactive 3D web simulator** (Three.js)
 - 📊 **Telemetry dashboard** with real-time gauges and an artificial horizon
 - 🎛️ **Configurable PID tuning interface** with live controller output
@@ -52,13 +51,16 @@ The control, estimation and safety code carries no Arduino dependency, so the sa
 Block diagrams of the control loop and of how the three test harnesses attach to the same source: [docs/architecture.md](docs/architecture.md).
 
 ```text
-Sensors (IMU/GPS/Baro) → Sensor Fusion → PID Controller → Motor Mixer → ESC → Motors
+MPU6050 IMU → Sensor Fusion → PID Controller → Motor Mixer → ESC → Motors
                                            ↑
-                                  Setpoint from RC/Waypoints
+                                  Setpoint from RC in firmware
+                                  or waypoints in the simulator
 ```
 
-In AUTO the setpoint comes from the autopilot rather than the sticks, through the
-same three nested loops a production flight stack uses:
+Waypoints and AUTO mode exist only in the browser simulator. The firmware has
+manual RC setpoints and no firmware waypoint mission or AUTO flight mode.
+In the simulator, AUTO takes waypoints from the browser autopilot rather than
+sticks through the same three nested loops a production flight stack uses:
 
 ```text
 waypoint  →  position error   →  velocity setpoint      (guidance, ~ once per step)
@@ -69,14 +71,15 @@ waypoint  →  position error   →  velocity setpoint      (guidance, ~ once pe
 
 Only the outer two loops are autopilot-specific. The attitude loop is the same
 PID stack a pilot flies through by hand, so both modes share one controller and
-the tuning panel affects both.
+the tuning panel affects both. This waypoint implementation is simulator-only;
+the firmware does not read GPS coordinates or accept firmware waypoint missions.
 
 ## 🛠️ Tech Stack
 
 | Layer | Technology |
 | :--- | :--- |
 | **Firmware** | C++, Arduino, ESP32, PlatformIO |
-| **Sensors** | MPU6050 (IMU), BMP280 (Barometer), GPS |
+| **Sensors** | MPU6050 (IMU); BMP280 (Barometer) and GPS planned |
 | **Estimation** | Extended Kalman filter, gyro bias estimation, innovation monitoring |
 | **Control** | Cascaded PID, saturation-aware motor mixing, failsafe state machine |
 | **Modelling** | MATLAB and Octave, plant identification, pole placement |
@@ -283,12 +286,13 @@ mission mode on manual input.
 
 - [x] Basic stabilization
 - [x] 3D simulator
-- [x] GPS waypoints
-- [x] Waypoint autopilot in the simulator
+- [x] Waypoint circuit and autopilot in the 3D simulator
+- [ ] Firmware GPS waypoint navigation
+- [ ] BMP280 barometer integration
 - [x] Extended Kalman filter with gyro bias estimation
 - [x] Host unit tests and software-in-the-loop with fault injection
 - [x] MATLAB model with executable gain derivation and a MIL/SIL equivalence check
-- [ ] Hardware in the loop: the same control loop on the board, sensors injected over serial
+- [x] Hardware in the loop: the real flight loop on the ESP32, driven by MAVLink over WebSerial ([docs/hil.md](docs/hil.md))
 - [ ] Magnetometer, which is what would make a yaw state observable
 - [ ] Optical flow integration
 - [ ] Return to home (RTH) failsafe
