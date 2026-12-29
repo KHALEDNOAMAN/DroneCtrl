@@ -13,6 +13,8 @@ import { FlightModeBadge } from './components/FlightModeBadge';
 import { AttitudeIndicator } from './components/AttitudeIndicator';
 import { HilPanel } from './components/HilPanel';
 import { TouchSticks } from './components/TouchSticks';
+import { Drawer } from './components/Drawer';
+import { HudCompact } from './components/HudCompact';
 import { currentQuality } from './config/quality';
 import { HilController } from './hil/HilController';
 import { DroneSimulator } from './engine/DronePhysics';
@@ -247,9 +249,8 @@ export default function App() {
     lap: 0,
     crashCount: 0,
     windEnabled: false,
-    showTelemetry: true,
-    showPID: false,
-    showHelp: true,
+    drawerOpen: false,
+    drawerSection: 'telemetry',
     flightMode: 'AUTO',
     cameraMode: 'chase',
   });
@@ -279,6 +280,15 @@ export default function App() {
 
   const handleCrash = useCallback(() => {
     setGameState(prev => ({ ...prev, crashCount: prev.crashCount + 1 }));
+  }, []);
+
+  /** Open the drawer on a section; the same key again closes it. */
+  const openDrawer = useCallback((section: GameState['drawerSection']) => {
+    setGameState(prev =>
+      prev.drawerOpen && prev.drawerSection === section
+        ? { ...prev, drawerOpen: false }
+        : { ...prev, drawerOpen: true, drawerSection: section },
+    );
   }, []);
 
   const setFlightMode = useCallback((mode: FlightMode) => {
@@ -328,15 +338,10 @@ export default function App() {
           return { ...prev, windEnabled: w };
         });
       }
-      if (key === 'p') {
-        setGameState(prev => ({ ...prev, showPID: !prev.showPID }));
-      }
-      if (key === 'h' || key === '?' || key === '/') {
-        setGameState(prev => ({ ...prev, showHelp: !prev.showHelp }));
-      }
-      if (key === 't') {
-        setGameState(prev => ({ ...prev, showTelemetry: !prev.showTelemetry }));
-      }
+      if (key === 'p') openDrawer('pid');
+      if (key === 'h' || key === '?' || key === '/') openDrawer('help');
+      if (key === 't') openDrawer('telemetry');
+      if (key === 'escape') setGameState(prev => ({ ...prev, drawerOpen: false }));
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
@@ -392,31 +397,43 @@ export default function App() {
           windEnabled={gameState.windEnabled}
           cameraMode={gameState.cameraMode}
           onToggleMode={() => setFlightMode(gameState.flightMode === 'AUTO' ? 'MANUAL' : 'AUTO')}
-          onTogglePID={() => setGameState(p => ({ ...p, showPID: !p.showPID }))}
-          showPID={gameState.showPID}
+          onTogglePID={() => openDrawer('pid')}
+          showPID={gameState.drawerOpen && gameState.drawerSection === 'pid'}
+          compact
         />
-
-        {telemetry && gameState.showTelemetry && (
-          <TelemetryPanel telemetry={telemetry} status={apStatus} mode={gameState.flightMode} />
-        )}
-
-        {telemetry && <AttitudeIndicator telemetry={telemetry} />}
-
-        {gameState.showPID && (
-          <PIDTuningPanel
-            rollPID={rollPID} pitchPID={pitchPID} yawPID={yawPID}
-            onChange={handlePIDChange} onReset={resetPID}
-            telemetry={telemetry}
-          />
-        )}
 
         <ScoreDisplay gameState={gameState} status={apStatus} totalGates={CHECKPOINTS.length} />
 
-        <HilPanel hil={hil} />
+        <HudCompact
+          telemetry={telemetry}
+          drawerOpen={gameState.drawerOpen}
+          onDetails={() => openDrawer(gameState.drawerSection)}
+        />
 
-        {gameState.showHelp && <ControlsHelp mode={gameState.flightMode} />}
+        {telemetry && <AttitudeIndicator telemetry={telemetry} />}
 
-        <TouchSticks sticks={sticks} visible={coarsePointer} onTakeover={() => setFlightMode('MANUAL')} />
+        <Drawer
+          open={gameState.drawerOpen}
+          section={gameState.drawerSection}
+          onSection={(drawerSection) => setGameState(p => ({ ...p, drawerSection }))}
+          onClose={() => setGameState(p => ({ ...p, drawerOpen: false }))}
+          sections={{
+            telemetry: telemetry ? (
+              <TelemetryPanel telemetry={telemetry} status={apStatus} mode={gameState.flightMode} />
+            ) : null,
+            pid: (
+              <PIDTuningPanel
+                rollPID={rollPID} pitchPID={pitchPID} yawPID={yawPID}
+                onChange={handlePIDChange} onReset={resetPID}
+                telemetry={telemetry}
+              />
+            ),
+            hil: <HilPanel hil={hil} />,
+            help: <ControlsHelp mode={gameState.flightMode} />,
+          }}
+        />
+
+        <TouchSticks sticks={sticks} visible={coarsePointer && !gameState.drawerOpen} onTakeover={() => setFlightMode('MANUAL')} />
       </div>
     </>
   );

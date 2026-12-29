@@ -68,9 +68,9 @@ export interface GameState {
   lap: number;
   crashCount: number;
   windEnabled: boolean;
-  showTelemetry: boolean;
-  showPID: boolean;
-  showHelp: boolean;
+  /** Details drawer: telemetry, PID tuning, HIL and controls, one tap away. */
+  drawerOpen: boolean;
+  drawerSection: 'telemetry' | 'pid' | 'hil' | 'help';
   flightMode: FlightMode;
   cameraMode: 'chase' | 'top-down' | 'fpv' | 'cinematic';
 }

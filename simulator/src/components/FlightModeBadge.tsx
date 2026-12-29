@@ -9,6 +9,8 @@ interface Props {
   showPID: boolean;
   onToggleMode: () => void;
   onTogglePID: () => void;
+  /** Badge only: the meta card and PID button live in the drawer now. */
+  compact?: boolean;
 }
 
 const CAMERA_LABEL: Record<GameState['cameraMode'], string> = {
@@ -26,6 +28,7 @@ export const FlightModeBadge: React.FC<Props> = ({
   showPID,
   onToggleMode,
   onTogglePID,
+  compact = false,
 }) => {
   const auto = mode === 'AUTO';
 
@@ -41,6 +44,7 @@ export const FlightModeBadge: React.FC<Props> = ({
         <span className="mode-phase">{auto ? status.phase : 'PILOT'}</span>
       </button>
 
+      {!compact && (<>
       <div className="mode-meta glass-panel">
         <div className="mode-meta-row">
           <span>CAM</span>
@@ -61,6 +65,7 @@ export const FlightModeBadge: React.FC<Props> = ({
       <button className="ghost-btn" onClick={onTogglePID} title="PID tuning (P)">
         {showPID ? 'Hide PID' : 'Tune PID'}
       </button>
+      </>)}
     </div>
   );
 };
