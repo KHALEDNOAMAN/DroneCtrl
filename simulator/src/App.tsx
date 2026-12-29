@@ -11,6 +11,7 @@ import { ControlsHelp } from './components/ControlsHelp';
 import { FlightModeBadge } from './components/FlightModeBadge';
 import { AttitudeIndicator } from './components/AttitudeIndicator';
 import { HilPanel } from './components/HilPanel';
+import { TouchSticks } from './components/TouchSticks';
 import { HilController } from './hil/HilController';
 import { DroneSimulator } from './engine/DronePhysics';
 import { readManualInputs, sticksActive, Sticks, ZERO_STICKS } from './input/manualInputs';
@@ -228,6 +229,9 @@ const Scene = React.memo<SceneProps>(({
 });
 Scene.displayName = 'Scene';
 
+/** Phones and tablets: show the on-screen sticks. */
+const coarsePointer = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true;
+
 export default function App() {
   const [telemetry, setTelemetry] = useState<TelemetryData | null>(null);
   const [apStatus, setApStatus] = useState<AutopilotStatus>(autopilot.status);
@@ -404,6 +408,8 @@ export default function App() {
         <HilPanel hil={hil} />
 
         {gameState.showHelp && <ControlsHelp mode={gameState.flightMode} />}
+
+        <TouchSticks sticks={sticks} visible={coarsePointer} onTakeover={() => setFlightMode('MANUAL')} />
       </div>
     </>
   );
