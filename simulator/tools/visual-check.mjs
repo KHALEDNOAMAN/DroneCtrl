@@ -62,6 +62,7 @@ const browser = await chromium.launch({
 
 const profiles = [
   ['desktop', { viewport: { width: 1280, height: 800 } }],
+  ['desktop-narrow', { viewport: { width: 372, height: 627 } }],
   ['phone-portrait', { ...devices['Pixel 7'] }],
   ['phone-landscape', { ...devices['Pixel 7 landscape'] }],
   ['phone-390x844', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }],

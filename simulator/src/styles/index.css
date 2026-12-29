@@ -658,7 +658,7 @@ canvas { display: block; }
 .drawer-body .glass-panel { position: static; transform: none; width: auto; min-width: 0; margin: 0; }
 
 /* ---------- Phones ---------- */
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 600px) {
   /* Top row: mode on the left, Details on the right. Second row: numbers left,
      gate counter centre, attitude right. The bottom stays free for the sticks. */
   .mode-cluster { top: 12px; left: 12px; transform: scale(0.86); transform-origin: top left; }
@@ -728,7 +728,7 @@ canvas { display: block; }
 }
 .hil-chip--error { color: #f85149; }
 .hil-chip-notes { color: #d29922; }
-@media (pointer: coarse) { .hil-chip { top: 12px; transform: translate(-50%, 140px); } }
+@media (pointer: coarse), (max-width: 600px) { .hil-chip { top: 12px; transform: translate(-50%, 140px); } }
 
 /* Landscape phone: not enough height to sit under the drone, so the card
    moves to the left half and the drone stays visible on the right. */
