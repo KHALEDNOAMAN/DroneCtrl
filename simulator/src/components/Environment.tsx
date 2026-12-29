@@ -22,7 +22,7 @@ const TRAIL_POINTS = 90;
 
 /** Shared by the sky gradient and the key light, so the shading agrees with
  *  where the sun is actually drawn. */
-const SUN_POSITION: [number, number, number] = [-150, 16, -240];
+export const SUN_POSITION: [number, number, number] = [-150, 16, -240];
 
 /**
  * Face each gate along the track. A torus's hole points down +Z, so aligning
@@ -95,7 +95,7 @@ const Gate: React.FC<GateProps> = ({ position, yaw, state }) => {
     // Emissive stays modest on purpose: push it past ~2 and the material
     // saturates to white and the colour coding stops reading.
     passed: { color: '#10b981', emissive: 0.9 },
-    current: { color: '#22d3ee', emissive: 1.7 },
+    current: { color: '#22d3ee', emissive: 2.4 },
     upcoming: { color: '#a855f7', emissive: 0.8 },
   }[state];
 
@@ -122,6 +122,8 @@ const Gate: React.FC<GateProps> = ({ position, yaw, state }) => {
           emissiveIntensity={palette.emissive}
           roughness={0.25}
           metalness={0.4}
+          // The live gate goes past 1.0 so bloom picks it up; the rest stay below the threshold.
+          toneMapped={state !== 'current'}
         />
       </mesh>
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectTier, qualityFor } from './quality';
+import { detectTier, qualityFor, tierOverride } from './quality';
 
 describe('detectTier', () => {
   it('treats any touch device as low tier', () => {
@@ -22,5 +22,16 @@ describe('qualityFor', () => {
   });
   it('keeps every effect on high tier', () => {
     expect(qualityFor('high')).toMatchObject({ tier: 'high', shadows: true, bloom: true, sunShafts: true });
+  });
+});
+
+describe('tierOverride', () => {
+  it('reads ?tier=high or ?tier=low from the address', () => {
+    expect(tierOverride('?tier=high')).toBe('high');
+    expect(tierOverride('?x=1&tier=low')).toBe('low');
+  });
+  it('ignores anything else', () => {
+    expect(tierOverride('')).toBeNull();
+    expect(tierOverride('?tier=ultra')).toBeNull();
   });
 });

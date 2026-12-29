@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Group, Vector3 } from 'three';
 import { DroneModel } from './components/DroneModel';
-import { WorldEnvironment } from './components/Environment';
+import { SUN_POSITION, WorldEnvironment } from './components/Environment';
+import { Effects } from './components/Effects';
 import { CameraController } from './components/CameraController';
 import { TelemetryPanel } from './components/TelemetryPanel';
 import { PIDTuningPanel } from './components/PIDTuningPanel';
@@ -371,6 +372,7 @@ export default function App() {
         dpr={QUALITY.dpr}
         shadows={QUALITY.shadows}
       >
+        <Effects quality={QUALITY} sun={SUN_POSITION} />
         <Scene
           gameStateRef={gameStateRef}
           cameraMode={gameState.cameraMode}

@@ -25,10 +25,17 @@ export function qualityFor(tier: Tier): Quality {
     : { tier, treeCount: 260, grassCount: 0, shadows: false, bloom: false, sunShafts: false, dpr: [1, 1.5] };
 }
 
+/** `?tier=high` or `?tier=low` in the address forces a tier, for checking both on one machine. */
+export function tierOverride(search: string): Tier | null {
+  const t = new URLSearchParams(search).get('tier');
+  return t === 'high' || t === 'low' ? t : null;
+}
+
 /** The tier for the browser this is running in. */
 export function currentQuality(): Quality {
   const touch = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true;
   const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency ?? 4 : 4;
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio ?? 1 : 1;
-  return qualityFor(detectTier({ touch, cores, dpr }));
+  const forced = typeof window !== 'undefined' ? tierOverride(window.location.search) : null;
+  return qualityFor(forced ?? detectTier({ touch, cores, dpr }));
 }
