@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "check": "node tools/flight-check.mjs",
     "hil-check": "node tools/hil-check.mjs",
-    "test": "vitest run"
+    "test": "vitest run",
+    "visual": "node tools/visual-check.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^9.92.0",

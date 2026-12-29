@@ -80,7 +80,7 @@ const MotorPod: React.FC<{
         {[0, Math.PI / 2].map((r) => (
           <mesh key={r} rotation={[0, r, 0.14]}>
             <boxGeometry args={[0.27, 0.003, 0.028]} />
-            <meshPhysicalMaterial color="#1b1f24" roughness={0.2} transmission={0.2} thickness={0.01} />
+            <meshStandardMaterial color="#1b1f24" roughness={0.25} transparent opacity={0.85} />
           </mesh>
         ))}
       </group>
