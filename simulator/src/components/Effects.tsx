@@ -29,7 +29,7 @@ export const Effects: React.FC<Props> = ({ quality, sun }) => {
           <meshBasicMaterial color="#ffd9a8" transparent opacity={0.9} fog={false} />
         </mesh>
       )}
-      <EffectComposer multisampling={0}>
+      <EffectComposer multisampling={4}>
         <>
           {quality.bloom && (
             // Threshold above 1, so only HDR emissives (LEDs, the live gate)

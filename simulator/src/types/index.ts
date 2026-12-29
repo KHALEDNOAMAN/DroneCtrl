@@ -68,9 +68,9 @@ export interface GameState {
   lap: number;
   crashCount: number;
   windEnabled: boolean;
-  /** Details drawer: telemetry, PID tuning, HIL and controls, one tap away. */
   /** Start screen first; the sim only runs once the visitor picks a way in. */
   uiPhase: 'start' | 'flying';
+  /** Details drawer: telemetry, PID tuning, HIL and controls, one tap away. */
   drawerOpen: boolean;
   drawerSection: 'telemetry' | 'pid' | 'hil' | 'help';
   flightMode: FlightMode;

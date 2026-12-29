@@ -48,9 +48,17 @@ describe('TouchSticks', () => {
     fireEvent.pointerMove(left, { pointerId: 2, clientX: 60, clientY: 0 });
     expect(sticks.throttle).toBe(1);
   });
-  it('touching a stick hands control to the pilot', () => {
+  it('a thumb resting inside the deadzone does not take control from the autopilot', () => {
     const { onTakeover, right } = setup();
     fireEvent.pointerDown(right, { pointerId: 3, clientX: 60, clientY: 60 });
+    fireEvent.pointerMove(right, { pointerId: 3, clientX: 62, clientY: 61 });
+    expect(onTakeover).not.toHaveBeenCalled();
+  });
+  it('moving a stick out of its deadzone hands control to the pilot, once per touch', () => {
+    const { onTakeover, right } = setup();
+    fireEvent.pointerDown(right, { pointerId: 3, clientX: 60, clientY: 60 });
+    fireEvent.pointerMove(right, { pointerId: 3, clientX: 100, clientY: 60 });
+    fireEvent.pointerMove(right, { pointerId: 3, clientX: 110, clientY: 60 });
     expect(onTakeover).toHaveBeenCalledTimes(1);
   });
   it('letting go recentres that stick', () => {

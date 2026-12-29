@@ -18,10 +18,11 @@ import { HudCompact } from './components/HudCompact';
 import { HilChip } from './components/HilChip';
 import { StartScreen } from './components/StartScreen';
 import { flightInputEnabled } from './input/phase';
+import { keyName } from './input/keyName';
 import { currentQuality } from './config/quality';
 import { HilController } from './hil/HilController';
 import { DroneSimulator } from './engine/DronePhysics';
-import { readManualInputs, sticksActive, Sticks, ZERO_STICKS } from './input/manualInputs';
+import { readManualInputs, Sticks, ZERO_STICKS } from './input/manualInputs';
 import { Autopilot } from './engine/Autopilot';
 import { WindSystem } from './engine/WindSystem';
 import {
@@ -54,6 +55,9 @@ const sticks: Sticks = { ...ZERO_STICKS };
 const hil = new HilController(keys);
 
 /** Keys that mean "the pilot is flying", so the autopilot should stand down. */
+/** Props turning on the start screen, slow enough to read as idle. */
+const START_IDLE_RPM = 2600;
+
 const FLIGHT_KEYS = new Set([' ', 'shift', 'w', 'a', 's', 'd', 'q', 'e']);
 
 const CAMERA_CYCLE: GameState['cameraMode'][] = ['chase', 'cinematic', 'fpv', 'top-down'];
@@ -140,13 +144,13 @@ const Scene = React.memo<SceneProps>(({
       return;
     }
 
-    // Start screen: the drone hovers over the pad with props turning, the
-    // physics does not run, and the camera orbits it.
+    // Start screen: the drone sits on the pad exactly where the physics starts
+    // it, props idling, and the camera orbits it. No hover, so nothing jumps
+    // when the visitor picks a way in.
     if (gs.uiPhase === 'start') {
-      const t = state.clock.elapsedTime;
-      posRef.current.set(engine.position.x, engine.position.y + 2.2 + Math.sin(t * 1.3) * 0.08, engine.position.z);
-      rotRef.current.set(Math.sin(t * 0.9) * 0.03, t * 0.15, Math.cos(t * 1.1) * 0.03);
-      motorSpeedsRef.current = [6800, 6800, 6800, 6800];
+      posRef.current.copy(engine.position);
+      rotRef.current.set(0, 0, 0);
+      motorSpeedsRef.current = [START_IDLE_RPM, START_IDLE_RPM, START_IDLE_RPM, START_IDLE_RPM];
       if (droneRef.current) {
         droneRef.current.position.copy(posRef.current);
         droneRef.current.rotation.set(rotRef.current.x, rotRef.current.y, rotRef.current.z, 'YXZ');
@@ -251,10 +255,10 @@ const Scene = React.memo<SceneProps>(({
 });
 Scene.displayName = 'Scene';
 
-/** Phones and tablets: show the on-screen sticks. */
 /** Picked once at load: how much this device should draw. */
 const QUALITY = currentQuality();
 
+/** Phones and tablets: show the on-screen sticks. */
 const coarsePointer = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true;
 
 export default function App() {
@@ -324,7 +328,7 @@ export default function App() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const key = e.key.length === 1 ? e.key.toLowerCase() : e.key.toLowerCase();
+      const key = keyName(e);
       // Nothing behind the start screen may move: no sticks, no mode changes.
       if (!flightInputEnabled(gameStateRef.current.uiPhase)) return;
       keys[key] = true;
@@ -366,14 +370,21 @@ export default function App() {
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
-      keys[e.key.toLowerCase()] = false;
+      keys[keyName(e)] = false;
+    };
+
+    // Alt-tab away with a key down and its keyup never arrives: release all.
+    const releaseAll = () => {
+      for (const k of Object.keys(keys)) keys[k] = false;
     };
 
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('blur', releaseAll);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', releaseAll);
     };
   }, [setFlightMode]);
 

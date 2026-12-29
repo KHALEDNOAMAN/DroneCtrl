@@ -729,3 +729,19 @@ canvas { display: block; }
 .hil-chip--error { color: #f85149; }
 .hil-chip-notes { color: #d29922; }
 @media (pointer: coarse) { .hil-chip { top: 12px; transform: translate(-50%, 140px); } }
+
+/* Landscape phone: not enough height to sit under the drone, so the card
+   moves to the left half and the drone stays visible on the right. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .start-screen {
+    align-items: center;
+    justify-content: flex-start;
+    padding: 0 0 0 max(24px, env(safe-area-inset-left));
+    background: linear-gradient(to right, rgba(8, 11, 15, 0.85) 0%, rgba(8, 11, 15, 0.45) 40%, rgba(8, 11, 15, 0) 60%);
+  }
+  .start-card { max-width: 44vw; text-align: left; }
+  .start-title { font-size: 34px; }
+  .start-line { margin: 6px 0 12px; font-size: 13px; }
+  .start-facts, .start-actions { justify-content: flex-start; }
+  .start-facts { margin-bottom: 14px; }
+}

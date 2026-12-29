@@ -7,7 +7,9 @@
  * desktop and a phone (portrait and landscape):
  *   - fails on any page error
  *   - goes from the start screen into autopilot flight
- *   - checks the HUD and the touch sticks sit inside the viewport
+ *   - checks the HUD and the touch sticks sit inside the viewport and do not
+ *     overlap, at Pixel 7 and 390x844 / 844x390, and that a flight key on an
+ *     Arabic layout takes control
  *   - saves screenshots to tools/out/
  * Then flies 10 s of autopilot on the phone profile and records the median
  * frame time. With --baseline it writes tools/out/baseline.json (run that on
@@ -62,7 +64,16 @@ const profiles = [
   ['desktop', { viewport: { width: 1280, height: 800 } }],
   ['phone-portrait', { ...devices['Pixel 7'] }],
   ['phone-landscape', { ...devices['Pixel 7 landscape'] }],
+  ['phone-390x844', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }],
+  ['phone-844x390', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }],
 ];
+
+/** HUD pieces that must not sit on top of each other. */
+const HUD = ['.mode-badge', '.score-display', '.attitude-indicator', '.hud-readout', '.details-btn', '.touch-stick'];
+
+function overlap(a, b) {
+  return a && b && a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+}
 
 async function enterAutopilot(page) {
   const watch = page.getByRole('button', { name: 'Watch autopilot' });
@@ -86,11 +97,29 @@ for (const [name, options] of profiles) {
   await page.screenshot({ path: `${out}${name}-flying.png` });
 
   const vp = page.viewportSize();
-  for (const sel of ['.mode-badge', '.score-display', '.attitude-indicator', '.hud-readout', '.details-btn', '.touch-stick']) {
+  const boxes = [];
+  for (const sel of HUD) {
     const all = page.locator(sel);
     for (let i = 0, n = await all.count(); i < n; i++) {
-      if (!inside(await all.nth(i).boundingBox(), vp)) failures.push(`${name}: ${sel} #${i} is outside the viewport`);
+      const box = await all.nth(i).boundingBox();
+      if (!inside(box, vp)) failures.push(`${name}: ${sel} #${i} is outside the viewport`);
+      if (box && box.width > 0) boxes.push([`${sel} #${i}`, box]);
     }
+  }
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      if (overlap(boxes[i][1], boxes[j][1])) failures.push(`${name}: ${boxes[i][0]} overlaps ${boxes[j][0]}`);
+    }
+  }
+
+  // A flight key on a non-English layout (Arabic "ش" is the A key) must still
+  // take control, the way it does on a US layout.
+  if (name === 'desktop' && !baselineRun) {
+    await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ش', code: 'KeyA' })));
+    await page.waitForTimeout(300);
+    await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keyup', { key: 'ش', code: 'KeyA' })));
+    const badge = await page.locator('.mode-badge').innerText();
+    if (!/MANUAL/i.test(badge)) failures.push(`desktop: Arabic-layout A key did not take control (badge: ${badge.trim()})`);
   }
   if (name.startsWith('phone') && (await page.locator('.touch-stick').count()) !== 2) {
     failures.push(`${name}: expected 2 touch sticks`);

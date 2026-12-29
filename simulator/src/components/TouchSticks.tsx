@@ -22,6 +22,7 @@ export const TouchSticks: React.FC<Props> = ({ sticks, visible, onTakeover }) =>
     right: { x: 0, y: 0 },
   });
   const active = useRef<Record<Side, number | null>>({ left: null, right: null });
+  const tookOver = useRef<Record<Side, boolean>>({ left: false, right: false });
 
   // Hidden or unmounted mid-touch, the pointerup never arrives: recentre both
   // sticks here, or the drone would keep flying on the last stick position.
@@ -60,14 +61,21 @@ export const TouchSticks: React.FC<Props> = ({ sticks, visible, onTakeover }) =>
   const track = (side: Side, e: React.PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const radius = r.width / 2;
-    write(side, stickVector(e.clientX - (r.left + radius), e.clientY - (r.top + radius), radius));
+    const v = stickVector(e.clientX - (r.left + radius), e.clientY - (r.top + radius), radius);
+    // Out of the deadzone is a real stick input: hand control to the pilot,
+    // once per touch. A thumb merely resting on the stick leaves AUTO alone.
+    if ((v.x !== 0 || v.y !== 0) && !tookOver.current[side]) {
+      tookOver.current[side] = true;
+      onTakeover();
+    }
+    write(side, v);
   };
 
   const handlers = (side: Side) => ({
     onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
       active.current[side] = e.pointerId;
       e.currentTarget.setPointerCapture?.(e.pointerId);
-      onTakeover();
+      tookOver.current[side] = false;
       track(side, e);
     },
     onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {

@@ -1,6 +1,7 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Vector3, Euler } from 'three';
+import { Vector3, Euler, PerspectiveCamera } from 'three';
+import { viewFov } from '../config/viewFov';
 import { CAMERA_OFFSETS, CINEMATIC } from '../utils/constants';
 
 interface Props {
@@ -9,8 +10,18 @@ interface Props {
   mode: 'chase' | 'top-down' | 'fpv' | 'cinematic';
 }
 
+/** Matches the Canvas camera in App. */
+const BASE_FOV = 62;
+
 export const CameraController: React.FC<Props> = ({ posRef, rotRef, mode }) => {
-  const { camera } = useThree();
+  const { camera, size } = useThree();
+
+  // Portrait phones get a wider view, so the chase camera keeps the drone in frame.
+  useEffect(() => {
+    if (!(camera instanceof PerspectiveCamera)) return;
+    camera.fov = viewFov(BASE_FOV, size.width / size.height);
+    camera.updateProjectionMatrix();
+  }, [camera, size.width, size.height]);
   const smoothedTarget = useRef(new Vector3());
   const desired = useRef(new Vector3());
   const lookAt = useRef(new Vector3());
