@@ -12,6 +12,7 @@ import { FlightModeBadge } from './components/FlightModeBadge';
 import { AttitudeIndicator } from './components/AttitudeIndicator';
 import { HilPanel } from './components/HilPanel';
 import { TouchSticks } from './components/TouchSticks';
+import { currentQuality } from './config/quality';
 import { HilController } from './hil/HilController';
 import { DroneSimulator } from './engine/DronePhysics';
 import { readManualInputs, sticksActive, Sticks, ZERO_STICKS } from './input/manualInputs';
@@ -219,7 +220,7 @@ const Scene = React.memo<SceneProps>(({
 
   return (
     <>
-      <WorldEnvironment currentGate={currentGate} trailRef={trailRef} />
+      <WorldEnvironment currentGate={currentGate} trailRef={trailRef} quality={QUALITY} />
       <group ref={droneRef}>
         <DroneModel motorSpeedsRef={motorSpeedsRef} />
       </group>
@@ -230,6 +231,9 @@ const Scene = React.memo<SceneProps>(({
 Scene.displayName = 'Scene';
 
 /** Phones and tablets: show the on-screen sticks. */
+/** Picked once at load: how much this device should draw. */
+const QUALITY = currentQuality();
+
 const coarsePointer = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true;
 
 export default function App() {
@@ -361,10 +365,11 @@ export default function App() {
   return (
     <>
       <Canvas
-        shadows
         camera={{ fov: 62, near: 0.1, far: 1000 }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
-        dpr={[1, 2]}
+        onCreated={({ gl }) => { gl.toneMappingExposure = 0.95; }}
+        dpr={QUALITY.dpr}
+        shadows={QUALITY.shadows}
       >
         <Scene
           gameStateRef={gameStateRef}

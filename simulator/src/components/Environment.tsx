@@ -1,6 +1,7 @@
 import React, { useRef, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { GradientSky } from './GradientSky';
+import { SkyAndLight } from './SkyAndLight';
+import { Quality } from '../config/quality';
 import {
   AdditiveBlending,
   BufferAttribute,
@@ -17,7 +18,7 @@ const TRAIL_POINTS = 90;
 
 /** Shared by the sky gradient and the key light, so the shading agrees with
  *  where the sun is actually drawn. */
-const SUN_POSITION: [number, number, number] = [-150, 34, -240];
+const SUN_POSITION: [number, number, number] = [-150, 16, -240];
 
 /**
  * Face each gate along the track. A torus's hole points down +Z, so aligning
@@ -226,37 +227,19 @@ Horizon.displayName = 'Horizon';
 interface Props {
   currentGate: number;
   trailRef: React.MutableRefObject<Vector3[]>;
+  quality: Quality;
 }
 
-export const WorldEnvironment: React.FC<Props> = ({ currentGate, trailRef }) => {
+export const WorldEnvironment: React.FC<Props> = ({ currentGate, trailRef, quality }) => {
   return (
     <>
-      <GradientSky sunPosition={SUN_POSITION} />
-      <fog attach="fog" args={['#1b3347', 110, 520]} />
-
-      <ambientLight intensity={0.4} color="#7fb4d6" />
-      <hemisphereLight args={['#5aa9d6', '#04211c', 0.65]} />
-      <directionalLight
-        position={[-75, 42, -110]}
-        intensity={2.4}
-        color="#ffc178"
-        castShadow
-        shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-90}
-        shadow-camera-right={90}
-        shadow-camera-top={90}
-        shadow-camera-bottom={-90}
-        shadow-camera-far={260}
-      />
-      {/* Cool fill from the opposite side so shadowed faces are not black. */}
-      <directionalLight position={[60, 25, 60]} intensity={0.5} color="#67e8f9" />
+      <SkyAndLight sun={SUN_POSITION} quality={quality} />
 
       {/* Ground */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow>
         <planeGeometry args={[1400, 1400]} />
-        <meshStandardMaterial color="#14574a" roughness={0.95} />
+        <meshStandardMaterial color="#3d5a2a" roughness={0.97} />
       </mesh>
-      <gridHelper args={[400, 80, '#17514c', '#0e3832']} position={[0, 0.02, 0]} />
 
       <Horizon />
       <Forest />
