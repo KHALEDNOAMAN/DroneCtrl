@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Sticks } from '../input/manualInputs';
 import { stickVector } from '../input/stickMath';
 
@@ -22,6 +22,27 @@ export const TouchSticks: React.FC<Props> = ({ sticks, visible, onTakeover }) =>
     right: { x: 0, y: 0 },
   });
   const active = useRef<Record<Side, number | null>>({ left: null, right: null });
+
+  // Hidden or unmounted mid-touch, the pointerup never arrives: recentre both
+  // sticks here, or the drone would keep flying on the last stick position.
+  useEffect(() => {
+    if (visible) return;
+    sticks.throttle = 0;
+    sticks.yaw = 0;
+    sticks.pitch = 0;
+    sticks.roll = 0;
+    active.current = { left: null, right: null };
+    setKnobs({ left: { x: 0, y: 0 }, right: { x: 0, y: 0 } });
+  }, [visible, sticks]);
+  useEffect(
+    () => () => {
+      sticks.throttle = 0;
+      sticks.yaw = 0;
+      sticks.pitch = 0;
+      sticks.roll = 0;
+    },
+    [sticks],
+  );
 
   if (!visible) return null;
 

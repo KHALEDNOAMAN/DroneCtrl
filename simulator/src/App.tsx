@@ -15,6 +15,7 @@ import { HilPanel } from './components/HilPanel';
 import { TouchSticks } from './components/TouchSticks';
 import { Drawer } from './components/Drawer';
 import { HudCompact } from './components/HudCompact';
+import { HilChip } from './components/HilChip';
 import { StartScreen } from './components/StartScreen';
 import { flightInputEnabled } from './input/phase';
 import { currentQuality } from './config/quality';
@@ -443,6 +444,8 @@ export default function App() {
         />
 
         {telemetry && <AttitudeIndicator telemetry={telemetry} />}
+
+        <HilChip hil={hil} />
 
         <Drawer
           open={gameState.drawerOpen}

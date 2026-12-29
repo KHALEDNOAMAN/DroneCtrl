@@ -713,3 +713,19 @@ canvas { display: block; }
 }
 .start-btn--primary { background: #e6edf3; color: #0d1117; border-color: transparent; }
 .start-hil { display: inline-block; margin-top: 16px; font-size: 13px; color: #8ab4f8; }
+
+/* ---------- HIL status chip (always visible while a board is connected) ---------- */
+.hil-chip {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  transform: translate(-50%, 104px);
+  padding: 6px 12px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: #3fb950;
+  white-space: nowrap;
+}
+.hil-chip--error { color: #f85149; }
+.hil-chip-notes { color: #d29922; }
+@media (pointer: coarse) { .hil-chip { top: 12px; transform: translate(-50%, 140px); } }

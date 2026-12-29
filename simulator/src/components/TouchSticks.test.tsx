@@ -61,6 +61,17 @@ describe('TouchSticks', () => {
     expect(sticks.roll).toBe(0);
     expect(sticks.pitch).toBe(0);
   });
+  it('recentres a held stick when it is hidden mid-touch, so the drone does not keep flying on it', () => {
+    const sticks: Sticks = { ...ZERO_STICKS };
+    const v = render(<TouchSticks sticks={sticks} visible onTakeover={() => {}} />);
+    const [left] = v.getAllByRole('slider');
+    left.getBoundingClientRect = () => box as DOMRect;
+    fireEvent.pointerDown(left, { pointerId: 5, clientX: 60, clientY: 60 });
+    fireEvent.pointerMove(left, { pointerId: 5, clientX: 60, clientY: 10 });
+    expect(sticks.throttle).toBeGreaterThan(0.6);
+    v.rerender(<TouchSticks sticks={sticks} visible={false} onTakeover={() => {}} />);
+    expect(sticks).toEqual(ZERO_STICKS);
+  });
   it('renders nothing when hidden', () => {
     const view = render(<TouchSticks sticks={{ ...ZERO_STICKS }} visible={false} onTakeover={() => {}} />);
     expect(view.queryAllByRole('slider')).toHaveLength(0);

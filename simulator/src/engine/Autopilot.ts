@@ -67,8 +67,8 @@ export class Autopilot {
 
   /**
    * Hand control back to the autopilot mid-flight. It carries on from the gate
-   * nearest the drone instead of flying back to gate 0, and keeps the lap
-   * count. If the pilot left it low, the takeoff climb runs first, as at launch.
+   * nearest the drone (or the one after, if the drone is already past it)
+   * instead of flying back to gate 0, and keeps the lap count. If the pilot left it low, the takeoff climb runs first, as at launch.
    */
   resume(position: Vector3) {
     let nearest = 0;
@@ -80,6 +80,20 @@ export class Autopilot {
         nearest = i;
       }
     });
+    // Already past the nearest gate along its leg? Then it was flown: go for
+    // the next one, or the counter would step backwards and the drone turn round.
+    const gate = this.route[nearest];
+    const next = this.route[(nearest + 1) % this.route.length];
+    const legX = next.x - gate.x;
+    const legZ = next.z - gate.z;
+    const past = (position.x - gate.x) * legX + (position.z - gate.z) * legZ > 0;
+    if (past) {
+      nearest += 1;
+      if (nearest >= this.route.length) {
+        nearest = 0;
+        this.lap += 1;
+      }
+    }
     this.waypointIndex = nearest;
     this.airborne = false;
     this.rollCmd = 0;
