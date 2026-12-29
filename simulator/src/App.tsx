@@ -15,6 +15,8 @@ import { HilPanel } from './components/HilPanel';
 import { TouchSticks } from './components/TouchSticks';
 import { Drawer } from './components/Drawer';
 import { HudCompact } from './components/HudCompact';
+import { StartScreen } from './components/StartScreen';
+import { flightInputEnabled } from './input/phase';
 import { currentQuality } from './config/quality';
 import { HilController } from './hil/HilController';
 import { DroneSimulator } from './engine/DronePhysics';
@@ -137,6 +139,21 @@ const Scene = React.memo<SceneProps>(({
       return;
     }
 
+    // Start screen: the drone hovers over the pad with props turning, the
+    // physics does not run, and the camera orbits it.
+    if (gs.uiPhase === 'start') {
+      const t = state.clock.elapsedTime;
+      posRef.current.set(engine.position.x, engine.position.y + 2.2 + Math.sin(t * 1.3) * 0.08, engine.position.z);
+      rotRef.current.set(Math.sin(t * 0.9) * 0.03, t * 0.15, Math.cos(t * 1.1) * 0.03);
+      motorSpeedsRef.current = [6800, 6800, 6800, 6800];
+      if (droneRef.current) {
+        droneRef.current.position.copy(posRef.current);
+        droneRef.current.rotation.set(rotRef.current.x, rotRef.current.y, rotRef.current.z, 'YXZ');
+      }
+      accumulator.current = 0;
+      return;
+    }
+
     accumulator.current = Math.min(accumulator.current + delta, MAX_FRAME_TIME);
 
     let droneState: DroneState | null = null;
@@ -249,6 +266,7 @@ export default function App() {
     lap: 0,
     crashCount: 0,
     windEnabled: false,
+    uiPhase: 'start',
     drawerOpen: false,
     drawerSection: 'telemetry',
     flightMode: 'AUTO',
@@ -306,6 +324,8 @@ export default function App() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key.toLowerCase();
+      // Nothing behind the start screen may move: no sticks, no mode changes.
+      if (!flightInputEnabled(gameStateRef.current.uiPhase)) return;
       keys[key] = true;
 
       // Touching the sticks hands control back to the pilot, the way a real
@@ -380,7 +400,7 @@ export default function App() {
         <Effects quality={QUALITY} sun={SUN_POSITION} />
         <Scene
           gameStateRef={gameStateRef}
-          cameraMode={gameState.cameraMode}
+          cameraMode={gameState.uiPhase === 'start' ? 'cinematic' : gameState.cameraMode}
           currentGate={gameState.checkpointsHit}
           onTelemetry={handleTelemetry}
           onGate={handleGate}
@@ -388,6 +408,18 @@ export default function App() {
         />
       </Canvas>
 
+      {gameState.uiPhase === 'start' ? (
+        <StartScreen
+          onFly={() => {
+            autopilot.disengage();
+            setGameState(p => ({ ...p, uiPhase: 'flying', flightMode: 'MANUAL' }));
+          }}
+          onWatch={() => {
+            autopilot.reset();
+            setGameState(p => ({ ...p, uiPhase: 'flying', flightMode: 'AUTO' }));
+          }}
+        />
+      ) : (
       <div className="hud-overlay">
         <div className="hud-scanline" />
 
@@ -435,6 +467,7 @@ export default function App() {
 
         <TouchSticks sticks={sticks} visible={coarsePointer && !gameState.drawerOpen} onTakeover={() => setFlightMode('MANUAL')} />
       </div>
+      )}
     </>
   );
 }
