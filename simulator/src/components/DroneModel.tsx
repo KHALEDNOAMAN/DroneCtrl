@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { RoundedBox } from '@react-three/drei';
 import { Group, Mesh, MeshBasicMaterial } from 'three';
 import { PHYSICS } from '../utils/constants';
 
@@ -33,9 +34,10 @@ const MotorPod: React.FC<{
   position: [number, number, number];
   spin: 1 | -1;
   ledColor: string;
+  keyColor: string;
   index: number;
   motorSpeedsRef: Props['motorSpeedsRef'];
-}> = ({ position, spin, ledColor, index, motorSpeedsRef }) => {
+}> = ({ position, spin, ledColor, keyColor, index, motorSpeedsRef }) => {
   const propRef = useRef<Group>(null);
   const discRef = useRef<Mesh>(null);
 
@@ -57,35 +59,42 @@ const MotorPod: React.FC<{
 
   return (
     <group position={position}>
-      {/* Motor bell */}
+      {/* Motor bell: machined aluminium, so it picks up the sky reflection. */}
       <mesh castShadow>
-        <cylinderGeometry args={[0.028, 0.032, 0.035, 12]} />
-        <meshStandardMaterial color="#0f172a" metalness={0.85} roughness={0.3} />
+        <cylinderGeometry args={[0.03, 0.034, 0.038, 24]} />
+        <meshStandardMaterial color="#c9ced4" metalness={1} roughness={0.22} />
+      </mesh>
+      {/* Thin ring in the motor's telemetry colour, so the panel's key still reads on the model. */}
+      <mesh position={[0, -0.012, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.034, 0.004, 8, 32]} />
+        <meshStandardMaterial color={keyColor} emissive={keyColor} emissiveIntensity={0.6} />
+      </mesh>
+      {/* Stator cap */}
+      <mesh position={[0, 0.022, 0]}>
+        <cylinderGeometry args={[0.012, 0.012, 0.008, 16]} />
+        <meshStandardMaterial color="#1f2328" metalness={0.9} roughness={0.3} />
       </mesh>
 
-      {/* Two blades */}
+      {/* Two blades, smoked polycarbonate */}
       <group ref={propRef} position={[0, 0.03, 0]}>
-        <mesh rotation={[0, 0, 0.14]}>
-          <boxGeometry args={[0.27, 0.004, 0.03]} />
-          <meshStandardMaterial color="#cbd5e1" roughness={0.45} />
-        </mesh>
-        <mesh rotation={[0, Math.PI / 2, 0.14]}>
-          <boxGeometry args={[0.27, 0.004, 0.03]} />
-          <meshStandardMaterial color="#cbd5e1" roughness={0.45} />
-        </mesh>
+        {[0, Math.PI / 2].map((r) => (
+          <mesh key={r} rotation={[0, r, 0.14]}>
+            <boxGeometry args={[0.27, 0.003, 0.028]} />
+            <meshPhysicalMaterial color="#1b1f24" roughness={0.2} transmission={0.2} thickness={0.01} />
+          </mesh>
+        ))}
       </group>
 
-      {/* Motion-blur disc */}
+      {/* Motion-blur disc: the only blur in the scene, as a camera shutter would show a prop. */}
       <mesh ref={discRef} position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.14, 28]} />
-        <meshBasicMaterial color="#e2e8f0" transparent opacity={0.12} depthWrite={false} />
+        <circleGeometry args={[0.14, 40]} />
+        <meshBasicMaterial color="#d8dee4" transparent opacity={0.12} depthWrite={false} />
       </mesh>
 
-      {/* Navigation LED. Emissive only, no point light: four coloured lights on
-          a 0.45 m airframe wash the whole model out to a pale blur. */}
-      <mesh position={[0, -0.028, 0]}>
-        <sphereGeometry args={[0.028, 12, 12]} />
-        <meshBasicMaterial color={ledColor} />
+      {/* Navigation LED under the arm. toneMapped off so bloom picks it up. */}
+      <mesh position={[0, -0.03, 0]}>
+        <sphereGeometry args={[0.014, 12, 12]} />
+        <meshStandardMaterial color={ledColor} emissive={ledColor} emissiveIntensity={4} toneMapped={false} />
       </mesh>
     </group>
   );
@@ -97,57 +106,58 @@ export const DroneModel: React.FC<Props> = ({ motorSpeedsRef }) => {
 
   return (
     <group ref={groupRef}>
-      {/* Central body */}
-      <mesh castShadow>
-        <boxGeometry args={[0.15, 0.06, 0.24]} />
-        <meshStandardMaterial color="#334155" metalness={0.55} roughness={0.4} />
+      {/* Carbon frame plate */}
+      <RoundedBox args={[0.14, 0.012, 0.22]} radius={0.005} smoothness={3} castShadow>
+        <meshPhysicalMaterial color="#15181c" metalness={0.35} roughness={0.38} clearcoat={0.8} clearcoatRoughness={0.25} />
+      </RoundedBox>
+      {/* Canopy over the flight controller, rounded and glossy */}
+      <RoundedBox args={[0.11, 0.045, 0.16]} radius={0.02} smoothness={4} position={[0, 0.03, -0.01]} castShadow>
+        <meshPhysicalMaterial color="#e9edf1" metalness={0.1} roughness={0.25} clearcoat={1} clearcoatRoughness={0.1} />
+      </RoundedBox>
+      {/* Accent stripe so the nose direction reads from any camera */}
+      <mesh position={[0, 0.0535, -0.03]}>
+        <boxGeometry args={[0.02, 0.001, 0.1]} />
+        <meshStandardMaterial color="#4493f8" emissive="#4493f8" emissiveIntensity={0.8} />
       </mesh>
-      {/* Canopy, tapered toward -Z so the nose direction is obvious in flight */}
-      <mesh position={[0, 0.03, -0.08]} rotation={[-Math.PI / 2, 0, Math.PI / 4]} castShadow>
-        <coneGeometry args={[0.05, 0.12, 4]} />
-        <meshStandardMaterial color="#0f172a" metalness={0.7} roughness={0.25} />
-      </mesh>
-      {/* Forward-facing camera pod */}
-      <mesh position={[0, 0.012, -0.1]}>
-        <sphereGeometry args={[0.018, 12, 12]} />
-        <meshStandardMaterial color="#020617" metalness={0.9} roughness={0.1} />
-      </mesh>
+      {/* Battery pack strapped underneath */}
+      <RoundedBox args={[0.07, 0.03, 0.12]} radius={0.008} smoothness={3} position={[0, -0.024, 0.01]} castShadow>
+        <meshStandardMaterial color="#2a2f36" roughness={0.6} />
+      </RoundedBox>
+      {/* Gimbal camera at the nose */}
+      <group position={[0, -0.01, -0.115]}>
+        <RoundedBox args={[0.034, 0.03, 0.03]} radius={0.006} smoothness={3}>
+          <meshStandardMaterial color="#1f2328" metalness={0.7} roughness={0.3} />
+        </RoundedBox>
+        <mesh position={[0, 0, -0.016]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.009, 0.009, 0.006, 20]} />
+          <meshPhysicalMaterial color="#0a0c10" metalness={1} roughness={0.05} clearcoat={1} />
+        </mesh>
+      </group>
 
-      {/* Arms, X configuration. Front pair cyan, rear pair red, matching the
-          motor colour key in the telemetry panel.
-
-          Each boom is a box elongated along -Z inside a group yawed to aim it
-          at its motor. A bare cylinder would not work here: three.js cylinders
-          run along +Y, so rotating one about Y leaves it standing upright. */}
+      {/* Arms, X configuration: carbon tubes. Each is a box along -Z inside a
+          group yawed toward its motor; a bare cylinder runs along +Y and would
+          stand upright when yawed. */}
       {ARMS.map((arm) => (
         <group key={arm.key} rotation={[0, arm.yaw, 0]}>
-          <mesh position={[0, 0, -ARM_SPAN / 2]} castShadow>
-            <boxGeometry args={[0.032, 0.018, ARM_SPAN]} />
-            <meshStandardMaterial
-              color={arm.color}
-              emissive={arm.color}
-              emissiveIntensity={0.5}
-              roughness={0.5}
-            />
-          </mesh>
+          <RoundedBox args={[0.026, 0.016, ARM_SPAN]} radius={0.006} smoothness={2} position={[0, 0, -ARM_SPAN / 2]} castShadow>
+            <meshPhysicalMaterial color="#1a1d21" metalness={0.3} roughness={0.35} clearcoat={0.6} />
+          </RoundedBox>
         </group>
       ))}
 
-      {/* Landing skids */}
-      <mesh position={[0.07, -0.058, 0]}>
-        <boxGeometry args={[0.014, 0.03, 0.17]} />
-        <meshStandardMaterial color="#0b1220" roughness={0.8} />
-      </mesh>
-      <mesh position={[-0.07, -0.058, 0]}>
-        <boxGeometry args={[0.014, 0.03, 0.17]} />
-        <meshStandardMaterial color="#0b1220" roughness={0.8} />
-      </mesh>
+      {/* Landing legs */}
+      {[0.06, -0.06].map((x) => (
+        <mesh key={x} position={[x, -0.05, 0]}>
+          <boxGeometry args={[0.01, 0.045, 0.012]} />
+          <meshStandardMaterial color="#1f2328" roughness={0.7} />
+        </mesh>
+      ))}
 
       {/* FL, FR, RL, RR, the same order the motor mixer uses. */}
-      <MotorPod position={[L, 0.02, -L]} spin={1} ledColor="#22d3ee" index={0} motorSpeedsRef={motorSpeedsRef} />
-      <MotorPod position={[-L, 0.02, -L]} spin={-1} ledColor="#34d399" index={1} motorSpeedsRef={motorSpeedsRef} />
-      <MotorPod position={[L, 0.02, L]} spin={-1} ledColor="#fbbf24" index={2} motorSpeedsRef={motorSpeedsRef} />
-      <MotorPod position={[-L, 0.02, L]} spin={1} ledColor="#f43f5e" index={3} motorSpeedsRef={motorSpeedsRef} />
+      <MotorPod position={[L, 0.02, -L]} spin={1} ledColor="#3fb950" keyColor="#22d3ee" index={0} motorSpeedsRef={motorSpeedsRef} />
+      <MotorPod position={[-L, 0.02, -L]} spin={-1} ledColor="#3fb950" keyColor="#34d399" index={1} motorSpeedsRef={motorSpeedsRef} />
+      <MotorPod position={[L, 0.02, L]} spin={-1} ledColor="#f85149" keyColor="#fbbf24" index={2} motorSpeedsRef={motorSpeedsRef} />
+      <MotorPod position={[-L, 0.02, L]} spin={1} ledColor="#f85149" keyColor="#f43f5e" index={3} motorSpeedsRef={motorSpeedsRef} />
     </group>
   );
 };
