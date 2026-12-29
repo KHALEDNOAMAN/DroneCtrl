@@ -1,4 +1,5 @@
-import React, { useRef, useMemo } from 'react';
+import React, { useLayoutEffect, useRef, useMemo } from 'react';
+import { forestLayout, grassLayout } from '../scene/layout';
 import { useFrame } from '@react-three/fiber';
 import { SkyAndLight } from './SkyAndLight';
 import { Quality } from '../config/quality';
@@ -7,6 +8,9 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
+  InstancedMesh,
+  Matrix4,
+  Quaternion,
   Line as ThreeLine,
   LineBasicMaterial,
   Mesh,
@@ -149,50 +153,93 @@ const Gate: React.FC<GateProps> = ({ position, yaw, state }) => {
   );
 };
 
-/** Trees, laid out once and never recomputed. */
-const Forest: React.FC = React.memo(() => {
-  const trees = useMemo(() => {
-    const result: { x: number; z: number; scale: number; tone: string }[] = [];
-    const tones = ['#14532d', '#166534', '#1a7f3c', '#0f3d22'];
-    for (let i = 0; i < 150; i++) {
-      // Deterministic scatter: a golden-angle spiral, so the layout is stable
-      // across reloads and no two runs look different.
-      const angle = i * 2.39996;
-      const radius = 22 + Math.sqrt(i) * 9.5;
-      const x = Math.cos(angle) * radius;
-      const z = Math.sin(angle) * radius;
-      result.push({
-        x,
-        z,
-        scale: 0.7 + ((i * 37) % 100) / 140,
-        tone: tones[i % tones.length],
-      });
-    }
-    return result;
-  }, []);
+/**
+ * The forest as three instanced meshes (trunks, lower and upper crowns): a
+ * thousand trees cost three draw calls. Layout comes from forestLayout, which
+ * keeps the corridor around every gate clear.
+ */
+const Forest: React.FC<{ count: number; shadows: boolean }> = React.memo(({ count, shadows }) => {
+  const trunks = useRef<InstancedMesh>(null);
+  const lower = useRef<InstancedMesh>(null);
+  const upper = useRef<InstancedMesh>(null);
+  const spots = useMemo(() => forestLayout(count, CHECKPOINTS, GATE_RADIUS), [count]);
+
+  useLayoutEffect(() => {
+    const m = new Matrix4();
+    const q = new Quaternion();
+    const up = new Vector3(0, 1, 0);
+    const dark = new Color('#24401f');
+    const light = new Color('#4f7233');
+    const c = new Color();
+    spots.forEach((t, i) => {
+      q.setFromAxisAngle(up, t.turn);
+      const place = (mesh: InstancedMesh | null, y: number) => {
+        if (!mesh) return;
+        m.compose(new Vector3(t.x, y * t.scale, t.z), q, new Vector3(t.scale, t.scale, t.scale));
+        mesh.setMatrixAt(i, m);
+      };
+      place(trunks.current, 1.8);
+      place(lower.current, 6.2);
+      place(upper.current, 9.4);
+      c.copy(dark).lerp(light, t.shade);
+      lower.current?.setColorAt(i, c);
+      upper.current?.setColorAt(i, c.clone().offsetHSL(0, 0, 0.03));
+    });
+    [trunks, lower, upper].forEach((r) => {
+      if (!r.current) return;
+      r.current.instanceMatrix.needsUpdate = true;
+      if (r.current.instanceColor) r.current.instanceColor.needsUpdate = true;
+    });
+  }, [spots]);
 
   return (
     <>
-      {trees.map((tree, i) => (
-        <group key={`tree-${i}`} position={[tree.x, 0, tree.z]} scale={tree.scale}>
-          <mesh position={[0, 1.8, 0]} castShadow>
-            <cylinderGeometry args={[0.35, 0.5, 3.6, 6]} />
-            <meshStandardMaterial color="#2d1b12" roughness={1} />
-          </mesh>
-          <mesh position={[0, 6.2, 0]} castShadow>
-            <coneGeometry args={[2.6, 7.5, 7]} />
-            <meshStandardMaterial color={tree.tone} roughness={0.9} />
-          </mesh>
-          <mesh position={[0, 9.4, 0]} castShadow>
-            <coneGeometry args={[1.7, 4.5, 7]} />
-            <meshStandardMaterial color={tree.tone} roughness={0.9} />
-          </mesh>
-        </group>
-      ))}
+      <instancedMesh ref={trunks} args={[undefined, undefined, spots.length]} castShadow={shadows}>
+        <cylinderGeometry args={[0.35, 0.5, 3.6, 6]} />
+        <meshStandardMaterial color="#3b2618" roughness={1} />
+      </instancedMesh>
+      <instancedMesh ref={lower} args={[undefined, undefined, spots.length]} castShadow={shadows}>
+        <coneGeometry args={[2.6, 7.5, 8]} />
+        <meshStandardMaterial roughness={0.92} />
+      </instancedMesh>
+      <instancedMesh ref={upper} args={[undefined, undefined, spots.length]} castShadow={shadows}>
+        <coneGeometry args={[1.7, 4.5, 8]} />
+        <meshStandardMaterial roughness={0.92} />
+      </instancedMesh>
     </>
   );
 });
 Forest.displayName = 'Forest';
+
+/** Grass tufts near the course, one instanced mesh. Off on low-tier devices. */
+const Grass: React.FC<{ count: number }> = React.memo(({ count }) => {
+  const ref = useRef<InstancedMesh>(null);
+  const spots = useMemo(() => grassLayout(count), [count]);
+  useLayoutEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    const m = new Matrix4();
+    const q = new Quaternion();
+    const up = new Vector3(0, 1, 0);
+    const c = new Color();
+    spots.forEach((g, i) => {
+      q.setFromAxisAngle(up, g.turn);
+      m.compose(new Vector3(g.x, 0.25 * g.scale, g.z), q, new Vector3(g.scale, g.scale, g.scale));
+      mesh.setMatrixAt(i, m);
+      mesh.setColorAt(i, c.set('#4a6a2c').offsetHSL(0, 0, ((i * 13) % 10) / 100 - 0.05));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }, [spots]);
+  if (count === 0) return null;
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, spots.length]}>
+      <coneGeometry args={[0.12, 0.5, 3]} />
+      <meshStandardMaterial roughness={1} />
+    </instancedMesh>
+  );
+});
+Grass.displayName = 'Grass';
 
 /** Low hills on the horizon so the world does not end in a flat line. */
 const Horizon: React.FC = React.memo(() => {
@@ -242,7 +289,8 @@ export const WorldEnvironment: React.FC<Props> = ({ currentGate, trailRef, quali
       </mesh>
 
       <Horizon />
-      <Forest />
+      <Forest count={quality.treeCount} shadows={quality.shadows} />
+      <Grass count={quality.grassCount} />
 
       {CHECKPOINTS.map((pos, i) => (
         <Gate
