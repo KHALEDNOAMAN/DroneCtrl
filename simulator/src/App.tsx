@@ -13,6 +13,7 @@ import { AttitudeIndicator } from './components/AttitudeIndicator';
 import { HilPanel } from './components/HilPanel';
 import { HilController } from './hil/HilController';
 import { DroneSimulator } from './engine/DronePhysics';
+import { readManualInputs, sticksActive, Sticks, ZERO_STICKS } from './input/manualInputs';
 import { Autopilot } from './engine/Autopilot';
 import { WindSystem } from './engine/WindSystem';
 import {
@@ -38,6 +39,8 @@ const autopilot = new Autopilot(CHECKPOINTS);
 const wind = new WindSystem();
 
 const keys: Record<string, boolean> = {};
+/** On-screen stick positions, written by the touch sticks, read every physics step. */
+const sticks: Sticks = { ...ZERO_STICKS };
 
 /** Hardware in the loop. While a board is connected it flies, not the engine. */
 const hil = new HilController(keys);
@@ -206,21 +209,7 @@ const Scene = React.memo<SceneProps>(({
     } else {
       // Manual: sticks are attitude setpoints, throttle is per-motor thrust
       // biased around hover so releasing the keys holds roughly level flight.
-      let throttle = HOVER_THRUST_PER_MOTOR;
-      let roll = 0;
-      let pitch = 0;
-      let yaw = 0;
-
-      if (keys[' ']) throttle += 2.2;
-      if (keys['shift']) throttle -= 2.2;
-      if (keys['w']) pitch -= 0.45;
-      if (keys['s']) pitch += 0.45;
-      if (keys['a']) roll += 0.45;
-      if (keys['d']) roll -= 0.45;
-      if (keys['q']) yaw += 1.5;
-      if (keys['e']) yaw -= 1.5;
-
-      inputs = { throttle, roll, pitch, yaw };
+      inputs = readManualInputs(keys, sticks);
     }
 
     const windForce = wind.getWindForce(elapsed);
@@ -287,7 +276,7 @@ export default function App() {
     setGameState(prev => {
       if (prev.flightMode === mode) return prev;
       if (mode === 'AUTO') {
-        autopilot.reset();
+        autopilot.resume(engine.position);
       } else {
         autopilot.disengage();
       }
@@ -318,7 +307,7 @@ export default function App() {
       if (key === 'm') {
         setGameState(prev => {
           const next: FlightMode = prev.flightMode === 'AUTO' ? 'MANUAL' : 'AUTO';
-          if (next === 'AUTO') autopilot.reset();
+          if (next === 'AUTO') autopilot.resume(engine.position);
           else autopilot.disengage();
           return { ...prev, flightMode: next };
         });

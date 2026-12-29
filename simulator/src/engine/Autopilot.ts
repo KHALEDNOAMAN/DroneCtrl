@@ -65,6 +65,28 @@ export class Autopilot {
     this.altPID.reset();
   }
 
+  /**
+   * Hand control back to the autopilot mid-flight. It carries on from the gate
+   * nearest the drone instead of flying back to gate 0, and keeps the lap
+   * count. If the pilot left it low, the takeoff climb runs first, as at launch.
+   */
+  resume(position: Vector3) {
+    let nearest = 0;
+    let best = Infinity;
+    this.route.forEach((gate, i) => {
+      const d = gate.distanceTo(position);
+      if (d < best) {
+        best = d;
+        nearest = i;
+      }
+    });
+    this.waypointIndex = nearest;
+    this.airborne = false;
+    this.rollCmd = 0;
+    this.pitchCmd = 0;
+    this.altPID.reset();
+  }
+
   /** Waypoint the autopilot is currently flying to. */
   get target(): Vector3 {
     const i = Math.min(this.waypointIndex, this.route.length - 1);

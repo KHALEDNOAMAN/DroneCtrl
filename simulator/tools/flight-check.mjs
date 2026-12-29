@@ -34,6 +34,7 @@ const {
   DEFAULT_PITCH_PID,
   DEFAULT_YAW_PID,
   CHECKPOINTS,
+  PHYSICS,
 } = module;
 
 const DURATION = 120; // seconds of simulated flight
@@ -106,6 +107,42 @@ function fly(dt) {
   };
 }
 
+
+/**
+ * The pilot takes over mid-circuit, flies the drone off the route, and hands
+ * it back. The autopilot has to pick the route up from wherever the drone now
+ * is and keep lapping, without a reset to gate 0 or a trip into the ground.
+ */
+function flyTakeoverAndResume(dt) {
+  const engine = new DroneSimulator(DEFAULT_ROLL_PID, DEFAULT_PITCH_PID, DEFAULT_YAW_PID);
+  const autopilot = new Autopilot(CHECKPOINTS);
+  const hover = (PHYSICS.mass * PHYSICS.gravity) / 4;
+  const AUTO_FIRST = 25, MANUAL = 6, AFTER = 75;
+  let t = 0;
+  const run = (seconds, inputsFor, mode) => {
+    for (let i = 0, n = Math.round(seconds / dt); i < n; i++, t += dt) {
+      engine.update(dt, inputsFor(), zeroWind, mode);
+    }
+  };
+  run(AUTO_FIRST, () => autopilot.update(engine.position, engine.velocity, engine.rotation.y, dt), 'AUTO');
+  autopilot.disengage();
+  const gatesBefore = autopilot.lap * CHECKPOINTS.length + autopilot.waypointIndex;
+  // Pilot input: bank right and pitch forward with extra throttle to hold height, off the route.
+  run(MANUAL, () => ({ throttle: hover * 1.12, roll: -0.25, pitch: -0.25, yaw: 0.6 }), 'MANUAL');
+  const offRoute = engine.position.clone();
+  autopilot.resume(engine.position);
+  const lapsAtResume = autopilot.lap;
+  let groundContacts = 0;
+  const startGates = autopilot.lap * CHECKPOINTS.length + autopilot.waypointIndex;
+  for (let i = 0, n = Math.round(AFTER / dt); i < n; i++, t += dt) {
+    const inputs = autopilot.update(engine.position, engine.velocity, engine.rotation.y, dt);
+    engine.update(dt, inputs, zeroWind, 'AUTO');
+    if (engine.position.y <= 0.2) groundContacts++;
+  }
+  const endGates = autopilot.lap * CHECKPOINTS.length + autopilot.waypointIndex;
+  return { gatesBefore, lapsAtResume, gatesAfterResume: endGates - startGates, groundContacts, offRoute };
+}
+
 const failures = [];
 
 // Primary run at the rate the browser uses.
@@ -136,6 +173,17 @@ const half = fly(1 / 240);
 console.log(`\n240 Hz rerun     ${half.laps} laps, ${half.gates} gates, max tilt ${half.maxTiltDeg.toFixed(1)} deg`);
 if (Math.abs(half.gates - main.gates) > 2) {
   failures.push(`timestep dependent: ${main.gates} gates at 120 Hz vs ${half.gates} at 240 Hz`);
+}
+
+const resumed = flyTakeoverAndResume(1 / 120);
+console.log(`\ntakeover+resume  ${resumed.gatesAfterResume} gates in 75s after hand-back, ${resumed.groundContacts} ground contacts, handed back at y=${resumed.offRoute.y.toFixed(1)} m`);
+if (resumed.gatesAfterResume < CHECKPOINTS.length) {
+  failures.push(`after a manual takeover the autopilot flew only ${resumed.gatesAfterResume} gates in 75s, less than a lap`);
+}
+if (resumed.offRoute.y < 3) failures.push(`scenario invalid: the scripted pilot left the drone at ${resumed.offRoute.y.toFixed(1)} m, not in the air`);
+if (resumed.groundContacts > 0) failures.push(`after a manual takeover the drone touched the ground ${resumed.groundContacts} times`);
+if (resumed.lapsAtResume < Math.floor(resumed.gatesBefore / CHECKPOINTS.length)) {
+  failures.push('handing control back reset the lap count');
 }
 
 if (failures.length) {
