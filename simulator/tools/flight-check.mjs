@@ -159,7 +159,7 @@ function flyEasy(dt) {
   const none = { throttle: 0, yaw: 0, forward: 0, right: 0 };
   const run = (axes, seconds, each) => {
     for (let i = 0; i < Math.round(seconds / dt); i++) {
-      engine.update(dt, easy.update(axes, engine.position, engine.velocity, engine.rotation.y, dt), wind.getWindForce(t), 'MANUAL');
+      engine.update(dt, easy.update(axes, engine.position, engine.velocity, engine.rotation.y, dt, engine.rotation), wind.getWindForce(t), 'MANUAL');
       t += dt;
       each?.();
     }
@@ -170,11 +170,19 @@ function flyEasy(dt) {
   const dashSpeed = Math.hypot(engine.velocity.x, engine.velocity.z);
   const releaseAlt = engine.position.y;
   let worstAlt = 0;
-  run(none, 4, () => (worstAlt = Math.max(worstAlt, Math.abs(engine.position.y - releaseAlt))));
-  const stoppedSpeed = Math.hypot(engine.velocity.x, engine.velocity.z);
+  // Gusts keep a held drone swaying, as a real one does, so "stopped" means it
+  // got under 0.5 m/s at some point in the 3 s after letting go.
+  let stopAt = null;
+  let tRel = 0;
+  run(none, 4, () => {
+    tRel += dt;
+    worstAlt = Math.max(worstAlt, Math.abs(engine.position.y - releaseAlt));
+    if (stopAt === null && Math.hypot(engine.velocity.x, engine.velocity.z) < 0.5) stopAt = tRel;
+  });
   const held = engine.position.clone();
-  run(none, 6);
-  const drift = Math.hypot(engine.position.x - held.x, engine.position.z - held.z);
+  let sway = 0;
+  run(none, 6, () => (sway = Math.max(sway, Math.hypot(engine.position.x - held.x, engine.position.z - held.z))));
+  const drift = sway; // worst distance from where it stood, not just where it ended
 
   autopilot.resume(engine.position);
   let contacts = 0;
@@ -184,7 +192,7 @@ function flyEasy(dt) {
     if (engine.position.y <= 0.2) contacts++;
   }
   const gatesAfter = autopilot.lap * CHECKPOINTS.length + autopilot.waypointIndex - start;
-  return { climbedTo, dashSpeed, stoppedSpeed, worstAlt, drift, gatesAfter, contacts };
+  return { climbedTo, dashSpeed, stopAt, worstAlt, drift, gatesAfter, contacts };
 }
 
 const failures = [];
@@ -231,10 +239,10 @@ if (resumed.lapsAtResume < Math.floor(resumed.gatesBefore / CHECKPOINTS.length))
 }
 
 const e = flyEasy(1 / 120);
-console.log(`\neasy mode        climbed to ${e.climbedTo.toFixed(1)} m, dash ${e.dashSpeed.toFixed(1)} m/s, stopped at ${e.stoppedSpeed.toFixed(2)} m/s, height held to ${e.worstAlt.toFixed(2)} m, drift ${e.drift.toFixed(2)} m in 6 s of wind, then ${e.gatesAfter} gates on autopilot`);
+console.log(`\neasy mode        climbed to ${e.climbedTo.toFixed(1)} m, dash ${e.dashSpeed.toFixed(1)} m/s, under 0.5 m/s ${e.stopAt === null ? 'never' : e.stopAt.toFixed(1) + ' s'} after letting go, height held to ${e.worstAlt.toFixed(2)} m, strayed at most ${e.drift.toFixed(2)} m in 6 s of gusts, then ${e.gatesAfter} gates on autopilot`);
 if (e.climbedTo < 5) failures.push(`easy: full throttle for 2.5 s only reached ${e.climbedTo.toFixed(1)} m`);
 if (e.dashSpeed < 5) failures.push(`easy: full forward for 3 s only reached ${e.dashSpeed.toFixed(1)} m/s`);
-if (e.stoppedSpeed > 0.7) failures.push(`easy: still moving at ${e.stoppedSpeed.toFixed(2)} m/s 4 s after letting go`);
+if (e.stopAt === null || e.stopAt > 3) failures.push(`easy: did not brake under 0.5 m/s within 3 s of letting go`);
 if (e.worstAlt > 0.8) failures.push(`easy: height wandered ${e.worstAlt.toFixed(2)} m after letting go`);
 if (e.drift > 1.5) failures.push(`easy: drifted ${e.drift.toFixed(2)} m from the hold point in wind`);
 if (e.gatesAfter < 5 || e.contacts > 0) failures.push(`easy: hand-back to autopilot flew ${e.gatesAfter} gates in 60 s with ${e.contacts} ground contacts`);

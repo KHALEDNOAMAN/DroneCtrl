@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Euler, Vector3 } from 'three';
 import { PIDController } from './PIDController';
 import { ControlInputs } from '../types';
 import { Axes } from '../input/pilotAxes';
@@ -28,10 +28,19 @@ export const EASY = {
   /** Position hold: metres off the spot -> metres per second back to it. */
   holdKp: 1.2,
   holdMaxSpeed: 3, // m/s
-  /** Velocity loop. The integral only runs while holding: it learns the wind. */
+  /** Velocity loop: speed error -> acceleration. */
   velKp: 2.0,
-  velKi: 0.8,
-  velIntegralMax: 3, // m/s^2 of wind it can cancel
+  /**
+   * Wind observer: the acceleration the drone actually shows, minus what its
+   * thrust and drag explain, is wind. Smoothed over this time constant and
+   * cancelled as feedforward, so it works while braking as well as holding.
+   */
+  windTau: 0.3, // s
+  windMax: 6, // m/s^2 of wind it will cancel
+  /** Below this the drone is on the pad: no horizontal moves, no wind estimate. */
+  groundHeight: 0.3, // m
+  /** Pushing a horizontal stick on the pad lifts off to this height first. */
+  liftOffHeight: 1.5, // m
   /** Climb-rate loop: vertical speed error -> vertical acceleration. */
   climbKp: 3.0,
 };
@@ -52,14 +61,25 @@ export class EasyAssist {
     AUTOPILOT.maxVerticalAccel,
     AUTOPILOT.altIntegralMax,
   );
-  // Scratch vectors, so the 120 Hz loop allocates nothing.
+  private lastThrottle = 0;
+  private prevVelocity = new Vector3();
+  private havePrev = false;
+  // Scratch, so the 120 Hz loop allocates no vectors.
   private vSet = new Vector3();
   private accel = new Vector3();
+  private thrustAccel = new Vector3();
+  private attitude = new Euler(0, 0, 0, 'YXZ');
 
-  /** Start fresh at the current spot: hold this altitude, brake, then latch. */
-  reset(position: Vector3) {
-    this.rollCmd = 0;
-    this.pitchCmd = 0;
+  /**
+   * Start fresh at the current spot: hold this altitude, brake, then latch.
+   * Seeding from the current attitude means a mid-bank switch ramps from where
+   * the airframe is instead of snapping the setpoint to level.
+   */
+  reset(position: Vector3, rotation?: Vector3) {
+    this.rollCmd = rotation ? rotation.z : 0;
+    this.pitchCmd = rotation ? rotation.x : 0;
+    this.havePrev = false;
+    this.lastThrottle = 0;
     this.holding = false;
     this.windEstimate.set(0, 0, 0);
     this.altTarget = position.y;
@@ -67,14 +87,46 @@ export class EasyAssist {
     this.altPID.reset();
   }
 
-  update(a: Axes, position: Vector3, velocity: Vector3, yaw: number, dt: number): ControlInputs {
+  /**
+   * @param rotation the airframe's actual attitude (pitch x, yaw y, roll z).
+   *   With it the assist estimates the wind; without it, it flies without.
+   */
+  update(a: Axes, position: Vector3, velocity: Vector3, yaw: number, dt: number, rotation?: Vector3): ControlInputs {
     const sinYaw = Math.sin(yaw);
     const cosYaw = Math.cos(yaw);
+    const grounded = position.y < EASY.groundHeight;
+
+    // --- Wind observer ---------------------------------------------------------
+    // On the pad, ground friction would read as wind, so it starts from zero
+    // once airborne.
+    if (grounded || !rotation) {
+      this.windEstimate.set(0, 0, 0);
+    } else if (this.havePrev && this.lastThrottle > 0) {
+      this.attitude.set(rotation.x, rotation.y, rotation.z, 'YXZ');
+      this.thrustAccel.set(0, (4 * this.lastThrottle) / PHYSICS.mass, 0).applyEuler(this.attitude);
+      const k = Math.min(1, dt / EASY.windTau);
+      const wx = (velocity.x - this.prevVelocity.x) / dt - this.thrustAccel.x + PHYSICS.drag * velocity.x;
+      const wz = (velocity.z - this.prevVelocity.z) / dt - this.thrustAccel.z + PHYSICS.drag * velocity.z;
+      this.windEstimate.x += (wx - this.windEstimate.x) * k;
+      this.windEstimate.z += (wz - this.windEstimate.z) * k;
+      const wm = Math.hypot(this.windEstimate.x, this.windEstimate.z);
+      if (wm > EASY.windMax) this.windEstimate.multiplyScalar(EASY.windMax / wm);
+    }
+    this.prevVelocity.copy(velocity);
+    this.havePrev = true;
 
     // --- Horizontal: what speed do we want? -----------------------------------
     const sticksCentred = Math.abs(a.forward) < EASY.deadzone && Math.abs(a.right) < EASY.deadzone;
     const speed = Math.hypot(velocity.x, velocity.z);
-    if (!sticksCentred) {
+    if (grounded) {
+      // On the pad tilting only drags the drone along the grass. Stay level;
+      // a horizontal stick means "take off first", as a real app does.
+      this.holding = false;
+      this.vSet.set(velocity.x, 0, velocity.z); // no horizontal correction at all
+      if (!sticksCentred && Math.abs(a.throttle) < EASY.deadzone) {
+        this.altTarget = Math.max(this.altTarget, EASY.liftOffHeight);
+      }
+    } else if (!sticksCentred) {
       this.holding = false;
       // Nose is -Z in the body frame: forward is (-sin, -cos), right is (cos, -sin).
       this.vSet.set(
@@ -99,11 +151,8 @@ export class EasyAssist {
     // --- Velocity loop -> acceleration ----------------------------------------
     const ex = this.vSet.x - velocity.x;
     const ez = this.vSet.z - velocity.z;
-    if (this.holding) {
-      this.windEstimate.x = clamp(this.windEstimate.x + ex * EASY.velKi * dt, -EASY.velIntegralMax, EASY.velIntegralMax);
-      this.windEstimate.z = clamp(this.windEstimate.z + ez * EASY.velKi * dt, -EASY.velIntegralMax, EASY.velIntegralMax);
-    }
-    this.accel.set(ex * EASY.velKp + this.windEstimate.x, 0, ez * EASY.velKp + this.windEstimate.z);
+    // Cancel the estimated wind as feedforward.
+    this.accel.set(ex * EASY.velKp - this.windEstimate.x, 0, ez * EASY.velKp - this.windEstimate.z);
     const am = this.accel.length();
     if (am > AUTOPILOT.maxHorizontalAccel) this.accel.multiplyScalar(AUTOPILOT.maxHorizontalAccel / am);
 
@@ -143,6 +192,7 @@ export class EasyAssist {
       PHYSICS.maxThrustPerMotor,
     );
 
+    this.lastThrottle = throttle;
     return {
       throttle,
       roll: this.rollCmd,

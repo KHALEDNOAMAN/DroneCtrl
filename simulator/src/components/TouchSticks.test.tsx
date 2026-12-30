@@ -68,6 +68,16 @@ describe('TouchSticks', () => {
     fireEvent.pointerMove(right, { pointerId: 6, clientX: 150, clientY: 60 }); // 60 px from the landing point
     expect(sticks.roll).toBe(1);
   });
+  it('a thumb landing at the screen edge still reaches full deflection', () => {
+    const { sticks, right } = setup();
+    Object.assign(window, { innerWidth: 800, innerHeight: 400 });
+    fireEvent.pointerDown(right, { pointerId: 7, clientX: 790, clientY: 390 }); // 10 px from two edges
+    // The stick is a disc, so test each direction on its own, out to the screen edge.
+    fireEvent.pointerMove(right, { pointerId: 7, clientX: 800, clientY: 340 });
+    expect(sticks.roll).toBeGreaterThan(0.99);
+    fireEvent.pointerMove(right, { pointerId: 7, clientX: 740, clientY: 400 });
+    expect(sticks.pitch).toBeLessThan(-0.99);
+  });
   it('letting go recentres that stick', () => {
     const { sticks, right } = setup();
     fireEvent.pointerDown(right, { pointerId: 4, clientX: 60, clientY: 60 });

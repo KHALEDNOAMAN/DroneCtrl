@@ -54,7 +54,7 @@ const keyRamp = new KeyRamp();
 /** Fresh manual control: ramps at centre, Easy holding where the drone is now. */
 function startManual() {
   keyRamp.reset();
-  easy.reset(engine.position);
+  easy.reset(engine.position, engine.rotation);
 }
 
 const keys: Record<string, boolean> = {};
@@ -249,7 +249,7 @@ const Scene = React.memo<SceneProps>(({
       // straight to the attitude loop as bank angles, as the board does.
       const axes = pilotAxes(keyRamp.update(keys, FIXED_DT), sticks);
       inputs = gs.assist === 'easy'
-        ? easy.update(axes, engine.position, engine.velocity, engine.rotation.y, FIXED_DT)
+        ? easy.update(axes, engine.position, engine.velocity, engine.rotation.y, FIXED_DT, engine.rotation)
         : proInputs(axes);
     }
 

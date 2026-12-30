@@ -93,9 +93,15 @@ export const TouchSticks: React.FC<Props> = ({ sticks, visible, onTakeover }) =>
       active.current[side] = e.pointerId;
       e.currentTarget.setPointerCapture?.(e.pointerId);
       tookOver.current[side] = false;
-      origin.current[side] = { x: e.clientX, y: e.clientY };
+      // Keep the centre a full stick radius inside the screen, so a thumb that
+      // lands in a corner can still push all the way in every direction.
+      const o = {
+        x: Math.min(Math.max(e.clientX, STICK_RADIUS), window.innerWidth - STICK_RADIUS),
+        y: Math.min(Math.max(e.clientY, STICK_RADIUS), window.innerHeight - STICK_RADIUS),
+      };
+      origin.current[side] = o;
       const r = e.currentTarget.getBoundingClientRect();
-      setHeld((h) => ({ ...h, [side]: { x: e.clientX - r.left, y: e.clientY - r.top } }));
+      setHeld((h) => ({ ...h, [side]: { x: o.x - r.left, y: o.y - r.top } }));
       track(side, e);
     },
     onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
