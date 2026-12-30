@@ -785,3 +785,22 @@ canvas { display: block; }
 /* Gate counter: readable over bright sky and dark forest alike. */
 .score-display { background: rgba(13, 17, 23, 0.38); padding: 8px 16px 9px; border-radius: 14px; backdrop-filter: blur(8px); }
 .score-total, .score-sub, .score-range { color: #d0d7de; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); }
+
+/* ---------- Lap clock and finished-lap banner ---------- */
+.score-clock { font-family: var(--mono); font-size: 12px; color: #e6edf3; margin-top: 4px; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); }
+.score-best { color: #9be9a8; }
+.lap-banner {
+  margin-top: 8px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #0d1117;
+  background: #e6edf3;
+  white-space: nowrap;
+  animation: lap-in 0.25s ease-out;
+}
+.lap-banner--best { background: #3fb950; }
+@keyframes lap-in { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }

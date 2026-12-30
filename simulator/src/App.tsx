@@ -27,6 +27,7 @@ import { KeyRamp, pilotAxes, proInputs } from './input/pilotAxes';
 import { Autopilot } from './engine/Autopilot';
 import { WindSystem } from './engine/WindSystem';
 import { EasyAssist } from './engine/EasyAssist';
+import { LapTracker } from './game/laps';
 import {
   AutopilotStatus,
   ControlInputs,
@@ -50,6 +51,10 @@ const autopilot = new Autopilot(CHECKPOINTS);
 const wind = new WindSystem();
 const easy = new EasyAssist();
 const keyRamp = new KeyRamp();
+/** Laps and their times, on the simulated clock below. */
+const laps = new LapTracker(CHECKPOINTS.length);
+/** Simulated seconds of flight: advances only when the physics steps. */
+let simTime = 0;
 
 /** Fresh manual control: ramps at centre, Easy holding where the drone is now. */
 function startManual() {
@@ -177,6 +182,7 @@ const Scene = React.memo<SceneProps>(({
     while (accumulator.current >= FIXED_DT) {
       accumulator.current -= FIXED_DT;
       const stepped = step(gs, state.clock.elapsedTime);
+      simTime += FIXED_DT;
       droneState = stepped.droneState;
       telemetry = stepped.telemetry;
     }
@@ -198,20 +204,27 @@ const Scene = React.memo<SceneProps>(({
       );
     }
 
+    // The lap clock starts the first time the drone leaves the pad.
+    if (!laps.running && droneState.position.y > 0.5) laps.start(simTime);
+
     // Gate capture. In AUTO the autopilot owns sequencing, so mirror its index
     // rather than running a second, slightly different test against the rings.
+    // Either way the lap tracker sees every move, so laps count in both modes.
     if (gs.flightMode === 'AUTO') {
       const idx = autopilot.waypointIndex;
       if (idx !== gateIndexRef.current) {
+        const prev = gateIndexRef.current;
         gateIndexRef.current = idx;
-        onGate(idx, autopilot.lap);
+        laps.gate(prev, idx, simTime);
+        onGate(idx, laps.snapshot(simTime).lap - 1);
       }
     } else {
       const idx = gateIndexRef.current;
       if (droneState.position.distanceTo(CHECKPOINTS[idx]) < GATE_RADIUS) {
         const next = (idx + 1) % CHECKPOINTS.length;
         gateIndexRef.current = next;
-        onGate(next, 0);
+        laps.gate(idx, next, simTime);
+        onGate(next, laps.snapshot(simTime).lap - 1);
       }
     }
 
@@ -451,10 +464,12 @@ export default function App() {
           onFly={() => {
             autopilot.disengage();
             startManual();
+            laps.reset();
             setGameState(p => ({ ...p, uiPhase: 'flying', flightMode: 'MANUAL' }));
           }}
           onWatch={() => {
             autopilot.reset();
+            laps.reset();
             setGameState(p => ({ ...p, uiPhase: 'flying', flightMode: 'AUTO' }));
           }}
         />
@@ -475,7 +490,13 @@ export default function App() {
           compact
         />
 
-        <ScoreDisplay gameState={gameState} status={apStatus} totalGates={CHECKPOINTS.length} />
+        <ScoreDisplay
+          gameState={gameState}
+          status={apStatus}
+          totalGates={CHECKPOINTS.length}
+          laps={laps.snapshot(simTime)}
+          now={simTime}
+        />
 
         <HudCompact
           telemetry={telemetry}
