@@ -30,6 +30,7 @@ const {
   DroneSimulator,
   Autopilot,
   WindSystem,
+  EasyAssist,
   DEFAULT_ROLL_PID,
   DEFAULT_PITCH_PID,
   DEFAULT_YAW_PID,
@@ -143,6 +144,49 @@ function flyTakeoverAndResume(dt) {
   return { gatesBefore, lapsAtResume, gatesAfterResume: endGates - startGates, groundContacts, offRoute };
 }
 
+/**
+ * Easy mode, the way a first-time visitor flies it: take off on the throttle,
+ * dash forward in a gusty wind, let go, then hand back to the autopilot.
+ */
+function flyEasy(dt) {
+  const engine = new DroneSimulator(DEFAULT_ROLL_PID, DEFAULT_PITCH_PID, DEFAULT_YAW_PID);
+  const easy = new EasyAssist();
+  const autopilot = new Autopilot(CHECKPOINTS);
+  const wind = new WindSystem();
+  wind.setIntensity(1);
+  easy.reset(engine.position);
+  let t = 0;
+  const none = { throttle: 0, yaw: 0, forward: 0, right: 0 };
+  const run = (axes, seconds, each) => {
+    for (let i = 0; i < Math.round(seconds / dt); i++) {
+      engine.update(dt, easy.update(axes, engine.position, engine.velocity, engine.rotation.y, dt), wind.getWindForce(t), 'MANUAL');
+      t += dt;
+      each?.();
+    }
+  };
+  run({ ...none, throttle: 1 }, 2.5);
+  const climbedTo = engine.position.y;
+  run({ ...none, forward: 1 }, 3);
+  const dashSpeed = Math.hypot(engine.velocity.x, engine.velocity.z);
+  const releaseAlt = engine.position.y;
+  let worstAlt = 0;
+  run(none, 4, () => (worstAlt = Math.max(worstAlt, Math.abs(engine.position.y - releaseAlt))));
+  const stoppedSpeed = Math.hypot(engine.velocity.x, engine.velocity.z);
+  const held = engine.position.clone();
+  run(none, 6);
+  const drift = Math.hypot(engine.position.x - held.x, engine.position.z - held.z);
+
+  autopilot.resume(engine.position);
+  let contacts = 0;
+  const start = autopilot.lap * CHECKPOINTS.length + autopilot.waypointIndex;
+  for (let i = 0; i < Math.round(60 / dt); i++) {
+    engine.update(dt, autopilot.update(engine.position, engine.velocity, engine.rotation.y, dt), zeroWind, 'AUTO');
+    if (engine.position.y <= 0.2) contacts++;
+  }
+  const gatesAfter = autopilot.lap * CHECKPOINTS.length + autopilot.waypointIndex - start;
+  return { climbedTo, dashSpeed, stoppedSpeed, worstAlt, drift, gatesAfter, contacts };
+}
+
 const failures = [];
 
 // Primary run at the rate the browser uses.
@@ -185,6 +229,15 @@ if (resumed.groundContacts > 0) failures.push(`after a manual takeover the drone
 if (resumed.lapsAtResume < Math.floor(resumed.gatesBefore / CHECKPOINTS.length)) {
   failures.push('handing control back reset the lap count');
 }
+
+const e = flyEasy(1 / 120);
+console.log(`\neasy mode        climbed to ${e.climbedTo.toFixed(1)} m, dash ${e.dashSpeed.toFixed(1)} m/s, stopped at ${e.stoppedSpeed.toFixed(2)} m/s, height held to ${e.worstAlt.toFixed(2)} m, drift ${e.drift.toFixed(2)} m in 6 s of wind, then ${e.gatesAfter} gates on autopilot`);
+if (e.climbedTo < 5) failures.push(`easy: full throttle for 2.5 s only reached ${e.climbedTo.toFixed(1)} m`);
+if (e.dashSpeed < 5) failures.push(`easy: full forward for 3 s only reached ${e.dashSpeed.toFixed(1)} m/s`);
+if (e.stoppedSpeed > 0.7) failures.push(`easy: still moving at ${e.stoppedSpeed.toFixed(2)} m/s 4 s after letting go`);
+if (e.worstAlt > 0.8) failures.push(`easy: height wandered ${e.worstAlt.toFixed(2)} m after letting go`);
+if (e.drift > 1.5) failures.push(`easy: drifted ${e.drift.toFixed(2)} m from the hold point in wind`);
+if (e.gatesAfter < 5 || e.contacts > 0) failures.push(`easy: hand-back to autopilot flew ${e.gatesAfter} gates in 60 s with ${e.contacts} ground contacts`);
 
 if (failures.length) {
   console.error('\nFAIL');
