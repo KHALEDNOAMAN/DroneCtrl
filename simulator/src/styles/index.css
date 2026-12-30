@@ -575,12 +575,24 @@ canvas { display: block; }
 .touch-sticks {
   position: absolute;
   inset: auto 0 0 0;
-  display: flex;
-  justify-content: space-between;
-  padding: 0 max(18px, env(safe-area-inset-left)) max(22px, env(safe-area-inset-bottom));
+  height: 55%;
   pointer-events: none;
 }
+/* Each zone is the lower half of its side: a thumb landing anywhere in it
+   flies, and the pad jumps under the thumb. */
+.touch-zone {
+  position: absolute;
+  bottom: 0;
+  width: 50%;
+  height: 100%;
+  pointer-events: auto;
+  touch-action: none;
+}
+.touch-zone-left { left: 0; }
+.touch-zone-right { right: 0; }
 .touch-stick {
+  position: absolute;
+  bottom: max(22px, env(safe-area-inset-bottom));
   width: 120px;
   height: 120px;
   border-radius: 50%;
@@ -589,9 +601,13 @@ canvas { display: block; }
   backdrop-filter: blur(6px);
   display: grid;
   place-items: center;
-  pointer-events: auto;
-  touch-action: none;
+  pointer-events: none;
 }
+/* Clear the notch and rounded corners in landscape. */
+.touch-zone-left .touch-stick { left: max(18px, calc(env(safe-area-inset-left) + 8px)); }
+.touch-zone-right .touch-stick { right: max(18px, calc(env(safe-area-inset-right) + 8px)); }
+.touch-stick--held { bottom: auto; right: auto; border-color: rgba(255, 255, 255, 0.35); }
+.touch-zone-right .touch-stick--held { right: auto; }
 .touch-stick-knob {
   width: 44px;
   height: 44px;
@@ -765,3 +781,7 @@ canvas { display: block; }
 /* Phase words differ in length (CLIMB, APPROACH): keep the badge one width so
    the Easy/Pro switch beside it does not slide around. */
 .mode-phase { display: inline-block; min-width: 8ch; }
+
+/* Gate counter: readable over bright sky and dark forest alike. */
+.score-display { background: rgba(13, 17, 23, 0.38); padding: 8px 16px 9px; border-radius: 14px; backdrop-filter: blur(8px); }
+.score-total, .score-sub, .score-range { color: #d0d7de; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); }

@@ -25,11 +25,13 @@ const badge = (over: Partial<React.ComponentProps<typeof FlightModeBadge>> = {})
   );
 
 describe('FlightModeBadge', () => {
-  it('says EASY while flying manual in the default mode', () => {
-    expect(badge().getByRole('button', { name: /MANUAL/ }).textContent).toMatch(/EASY/);
+  it('shows EASY beside the mode badge in the default mode, once, not twice', () => {
+    const v = badge();
+    expect(v.getByRole('button', { name: /switch to pro/i }).textContent).toBe('EASY');
+    expect(v.container.textContent?.match(/EASY/g)).toHaveLength(1);
   });
-  it('says PRO in attitude mode', () => {
-    expect(badge({ assist: 'pro' }).getByRole('button', { name: /MANUAL/ }).textContent).toMatch(/PRO/);
+  it('shows PRO in attitude mode', () => {
+    expect(badge({ assist: 'pro' }).getByRole('button', { name: /switch to easy/i }).textContent).toBe('PRO');
   });
   it('has its own Easy/Pro switch', () => {
     const onToggleAssist = vi.fn();

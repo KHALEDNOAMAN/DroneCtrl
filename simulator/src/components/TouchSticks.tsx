@@ -16,6 +16,9 @@ type Side = 'left' | 'right';
  * Two thumb sticks for phones. Left: throttle (up) and yaw. Right: pitch (up is
  * nose down, like W) and roll. Releasing a stick recentres it.
  */
+/** Half the drawn pad: full deflection is this far from where the thumb landed. */
+const STICK_RADIUS = 60; // px
+
 export const TouchSticks: React.FC<Props> = ({ sticks, visible, onTakeover }) => {
   const [knobs, setKnobs] = useState<Record<Side, { x: number; y: number }>>({
     left: { x: 0, y: 0 },
@@ -23,6 +26,11 @@ export const TouchSticks: React.FC<Props> = ({ sticks, visible, onTakeover }) =>
   });
   const active = useRef<Record<Side, number | null>>({ left: null, right: null });
   const tookOver = useRef<Record<Side, boolean>>({ left: false, right: false });
+  // Where this touch landed (client px): the stick centres there, as Apple's
+  // guidelines ask, so a thumb that misses the drawn pad still flies.
+  const origin = useRef<Record<Side, { x: number; y: number } | null>>({ left: null, right: null });
+  // The same point inside the zone, to draw the pad under the thumb.
+  const [held, setHeld] = useState<Record<Side, { x: number; y: number } | null>>({ left: null, right: null });
 
   // Hidden or unmounted mid-touch, the pointerup never arrives: recentre both
   // sticks here, or the drone would keep flying on the last stick position.
@@ -59,16 +67,25 @@ export const TouchSticks: React.FC<Props> = ({ sticks, visible, onTakeover }) =>
   };
 
   const track = (side: Side, e: React.PointerEvent<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    const radius = r.width / 2;
-    const v = stickVector(e.clientX - (r.left + radius), e.clientY - (r.top + radius), radius);
+    const o = origin.current[side];
+    if (!o) return;
+    const v = stickVector(e.clientX - o.x, e.clientY - o.y, STICK_RADIUS);
     // Out of the deadzone is a real stick input: hand control to the pilot,
     // once per touch. A thumb merely resting on the stick leaves AUTO alone.
     if ((v.x !== 0 || v.y !== 0) && !tookOver.current[side]) {
       tookOver.current[side] = true;
       onTakeover();
+      // A short buzz confirms the hand-over where the phone supports it (Android).
+      navigator.vibrate?.(8);
     }
     write(side, v);
+  };
+
+  const release = (side: Side) => {
+    active.current[side] = null;
+    origin.current[side] = null;
+    setHeld((h) => ({ ...h, [side]: null }));
+    write(side, { x: 0, y: 0 });
   };
 
   const handlers = (side: Side) => ({
@@ -76,27 +93,35 @@ export const TouchSticks: React.FC<Props> = ({ sticks, visible, onTakeover }) =>
       active.current[side] = e.pointerId;
       e.currentTarget.setPointerCapture?.(e.pointerId);
       tookOver.current[side] = false;
+      origin.current[side] = { x: e.clientX, y: e.clientY };
+      const r = e.currentTarget.getBoundingClientRect();
+      setHeld((h) => ({ ...h, [side]: { x: e.clientX - r.left, y: e.clientY - r.top } }));
       track(side, e);
     },
     onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
       if (active.current[side] === e.pointerId) track(side, e);
     },
     onPointerUp: () => {
-      active.current[side] = null;
-      write(side, { x: 0, y: 0 });
+      release(side);
     },
     onPointerCancel: () => {
-      active.current[side] = null;
-      write(side, { x: 0, y: 0 });
+      release(side);
     },
   });
 
   const pad = (side: Side, label: string) => (
-    <div className={`touch-stick touch-stick-${side}`} role="slider" aria-label={label} {...handlers(side)}>
+    // The zone is the whole lower half of its side of the screen; the pad sits
+    // at rest in its corner and jumps under the thumb while held.
+    <div className={`touch-zone touch-zone-${side}`} role="slider" aria-label={label} {...handlers(side)}>
       <div
-        className="touch-stick-knob"
-        style={{ transform: `translate(${knobs[side].x * 38}px, ${-knobs[side].y * 38}px)` }}
-      />
+        className={`touch-stick touch-stick-${side}${held[side] ? ' touch-stick--held' : ''}`}
+        style={held[side] ? { left: held[side]!.x - STICK_RADIUS, top: held[side]!.y - STICK_RADIUS } : undefined}
+      >
+        <div
+          className="touch-stick-knob"
+          style={{ transform: `translate(${knobs[side].x * 38}px, ${-knobs[side].y * 38}px)` }}
+        />
+      </div>
     </div>
   );
 

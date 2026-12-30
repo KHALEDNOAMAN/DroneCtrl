@@ -61,6 +61,13 @@ describe('TouchSticks', () => {
     fireEvent.pointerMove(right, { pointerId: 3, clientX: 110, clientY: 60 });
     expect(onTakeover).toHaveBeenCalledTimes(1);
   });
+  it('centres on wherever the thumb lands, not on the drawn pad', () => {
+    const { sticks, right } = setup();
+    fireEvent.pointerDown(right, { pointerId: 6, clientX: 90, clientY: 60 }); // 30 px off the pad centre
+    expect(sticks.roll).toBe(0);
+    fireEvent.pointerMove(right, { pointerId: 6, clientX: 150, clientY: 60 }); // 60 px from the landing point
+    expect(sticks.roll).toBe(1);
+  });
   it('letting go recentres that stick', () => {
     const { sticks, right } = setup();
     fireEvent.pointerDown(right, { pointerId: 4, clientX: 60, clientY: 60 });

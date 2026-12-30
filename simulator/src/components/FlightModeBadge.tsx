@@ -46,7 +46,7 @@ export const FlightModeBadge: React.FC<Props> = ({
       >
         <span className="mode-dot" />
         <span className="mode-text">{auto ? 'AUTOPILOT' : 'MANUAL'}</span>
-        <span className="mode-phase">{auto ? status.phase : assist === 'easy' ? 'EASY' : 'PRO'}</span>
+        <span className="mode-phase">{auto ? status.phase : 'PILOT'}</span>
       </button>
       <button
         className="assist-btn glass-panel"
