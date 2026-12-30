@@ -74,6 +74,8 @@ export interface GameState {
   drawerOpen: boolean;
   drawerSection: 'telemetry' | 'pid' | 'hil' | 'help';
   flightMode: FlightMode;
+  /** Manual flight feel: Easy (velocity and position hold) or Pro (attitude). */
+  assist: 'easy' | 'pro';
   cameraMode: 'chase' | 'top-down' | 'fpv' | 'cinematic';
 }
 

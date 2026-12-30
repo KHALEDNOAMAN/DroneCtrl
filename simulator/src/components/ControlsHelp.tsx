@@ -6,14 +6,15 @@ interface Props {
 }
 
 const FLIGHT_BINDINGS: [string, string][] = [
-  ['Throttle', 'Space / Shift'],
-  ['Pitch', 'W / S'],
-  ['Roll', 'A / D'],
-  ['Yaw', 'Q / E'],
+  ['Up / down', 'Space / Shift'],
+  ['Forward / back', 'W / S'],
+  ['Left / right', 'A / D'],
+  ['Turn', 'Q / E'],
 ];
 
 const SYSTEM_BINDINGS: [string, string][] = [
   ['Autopilot', 'M'],
+  ['Easy / Pro', 'G'],
   ['Camera', 'C'],
   ['Wind', 'R'],
   ['PID tuning', 'P'],
@@ -35,6 +36,12 @@ export const ControlsHelp: React.FC<Props> = ({ mode }) => {
           <span className="key-cap">{key}</span>
         </div>
       ))}
+
+      <p className="help-note">
+        Easy: let go and the drone stops and holds its spot and height. This is
+        a simulator assist on top of the same attitude controller. Pro: the
+        sticks set the bank angle directly, as on the board.
+      </p>
 
       <div className="help-divider" />
 

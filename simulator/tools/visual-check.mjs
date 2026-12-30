@@ -70,7 +70,7 @@ const profiles = [
 ];
 
 /** HUD pieces that must not sit on top of each other. */
-const HUD = ['.mode-badge', '.score-display', '.attitude-indicator', '.hud-readout', '.details-btn', '.touch-stick'];
+const HUD = ['.mode-badge', '.assist-btn', '.score-display', '.attitude-indicator', '.hud-readout', '.details-btn', '.touch-stick'];
 
 function overlap(a, b) {
   return a && b && a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;

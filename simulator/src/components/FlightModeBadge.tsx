@@ -3,11 +3,14 @@ import { AutopilotStatus, FlightMode, GameState } from '../types';
 
 interface Props {
   mode: FlightMode;
+  /** How manual flight feels: Easy (velocity and position hold) or Pro (attitude). */
+  assist: GameState['assist'];
   status: AutopilotStatus;
   windEnabled: boolean;
   cameraMode: GameState['cameraMode'];
   showPID: boolean;
   onToggleMode: () => void;
+  onToggleAssist: () => void;
   onTogglePID: () => void;
   /** Badge only: the meta card and PID button live in the drawer now. */
   compact?: boolean;
@@ -22,11 +25,13 @@ const CAMERA_LABEL: Record<GameState['cameraMode'], string> = {
 
 export const FlightModeBadge: React.FC<Props> = ({
   mode,
+  assist,
   status,
   windEnabled,
   cameraMode,
   showPID,
   onToggleMode,
+  onToggleAssist,
   onTogglePID,
   compact = false,
 }) => {
@@ -41,7 +46,15 @@ export const FlightModeBadge: React.FC<Props> = ({
       >
         <span className="mode-dot" />
         <span className="mode-text">{auto ? 'AUTOPILOT' : 'MANUAL'}</span>
-        <span className="mode-phase">{auto ? status.phase : 'PILOT'}</span>
+        <span className="mode-phase">{auto ? status.phase : assist === 'easy' ? 'EASY' : 'PRO'}</span>
+      </button>
+      <button
+        className="assist-btn glass-panel"
+        onClick={onToggleAssist}
+        title="Easy holds speed, height and position for you. Pro is raw attitude control. (G)"
+        aria-label={assist === 'easy' ? 'Switch to Pro' : 'Switch to Easy'}
+      >
+        {assist === 'easy' ? 'EASY' : 'PRO'}
       </button>
 
       {!compact && (<>

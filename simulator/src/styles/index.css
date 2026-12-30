@@ -745,3 +745,23 @@ canvas { display: block; }
   .start-facts, .start-actions { justify-content: flex-start; }
   .start-facts { margin-bottom: 14px; }
 }
+
+/* ---------- Easy / Pro switch, beside the mode badge ---------- */
+.mode-cluster { flex-direction: row; align-items: center; }
+.assist-btn {
+  pointer-events: auto;
+  min-width: 44px;
+  min-height: 36px;
+  padding: 8px 12px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #e6edf3;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.help-note { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: #9aa7b4; }
+/* Phase words differ in length (CLIMB, APPROACH): keep the badge one width so
+   the Easy/Pro switch beside it does not slide around. */
+.mode-phase { display: inline-block; min-width: 8ch; }

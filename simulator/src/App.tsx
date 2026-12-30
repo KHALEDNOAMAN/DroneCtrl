@@ -22,9 +22,11 @@ import { keyName } from './input/keyName';
 import { currentQuality } from './config/quality';
 import { HilController } from './hil/HilController';
 import { DroneSimulator } from './engine/DronePhysics';
-import { readManualInputs, Sticks, ZERO_STICKS } from './input/manualInputs';
+import { Sticks, ZERO_STICKS } from './input/manualInputs';
+import { KeyRamp, pilotAxes, proInputs } from './input/pilotAxes';
 import { Autopilot } from './engine/Autopilot';
 import { WindSystem } from './engine/WindSystem';
+import { EasyAssist } from './engine/EasyAssist';
 import {
   AutopilotStatus,
   ControlInputs,
@@ -46,6 +48,14 @@ import {
 const engine = new DroneSimulator(DEFAULT_ROLL_PID, DEFAULT_PITCH_PID, DEFAULT_YAW_PID);
 const autopilot = new Autopilot(CHECKPOINTS);
 const wind = new WindSystem();
+const easy = new EasyAssist();
+const keyRamp = new KeyRamp();
+
+/** Fresh manual control: ramps at centre, Easy holding where the drone is now. */
+function startManual() {
+  keyRamp.reset();
+  easy.reset(engine.position);
+}
 
 const keys: Record<string, boolean> = {};
 /** On-screen stick positions, written by the touch sticks, read every physics step. */
@@ -234,9 +244,13 @@ const Scene = React.memo<SceneProps>(({
     if (gs.flightMode === 'AUTO') {
       inputs = autopilot.update(engine.position, engine.velocity, engine.rotation.y, FIXED_DT);
     } else {
-      // Manual: sticks are attitude setpoints, throttle is per-motor thrust
-      // biased around hover so releasing the keys holds roughly level flight.
-      inputs = readManualInputs(keys, sticks);
+      // Manual: keys ease in, sticks get expo, then the pilot's chosen feel.
+      // Easy turns them into velocity and position hold; Pro sends them
+      // straight to the attitude loop as bank angles, as the board does.
+      const axes = pilotAxes(keyRamp.update(keys, FIXED_DT), sticks);
+      inputs = gs.assist === 'easy'
+        ? easy.update(axes, engine.position, engine.velocity, engine.rotation.y, FIXED_DT)
+        : proInputs(axes);
     }
 
     const windForce = wind.getWindForce(elapsed);
@@ -275,6 +289,7 @@ export default function App() {
     drawerOpen: false,
     drawerSection: 'telemetry',
     flightMode: 'AUTO',
+    assist: 'easy',
     cameraMode: 'chase',
   });
 
@@ -321,9 +336,16 @@ export default function App() {
         autopilot.resume(engine.position);
       } else {
         autopilot.disengage();
+        startManual();
       }
       return { ...prev, flightMode: mode };
     });
+  }, []);
+
+  /** Easy <-> Pro. Mid-flight the new mode picks up from where the drone is. */
+  const toggleAssist = useCallback(() => {
+    startManual();
+    setGameState(prev => ({ ...prev, assist: prev.assist === 'easy' ? 'pro' : 'easy' }));
   }, []);
 
   useEffect(() => {
@@ -352,10 +374,14 @@ export default function App() {
         setGameState(prev => {
           const next: FlightMode = prev.flightMode === 'AUTO' ? 'MANUAL' : 'AUTO';
           if (next === 'AUTO') autopilot.resume(engine.position);
-          else autopilot.disengage();
+          else {
+            autopilot.disengage();
+            startManual();
+          }
           return { ...prev, flightMode: next };
         });
       }
+      if (key === 'g') toggleAssist();
       if (key === 'r') {
         setGameState(prev => {
           const w = !prev.windEnabled;
@@ -386,7 +412,7 @@ export default function App() {
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', releaseAll);
     };
-  }, [setFlightMode]);
+  }, [setFlightMode, toggleAssist]);
 
   const handlePIDChange = (axis: 'roll' | 'pitch' | 'yaw', gains: PIDGains) => {
     if (axis === 'roll') { setRollPID(gains); engine.rollPID.setGains(gains.kp, gains.ki, gains.kd); }
@@ -424,6 +450,7 @@ export default function App() {
         <StartScreen
           onFly={() => {
             autopilot.disengage();
+            startManual();
             setGameState(p => ({ ...p, uiPhase: 'flying', flightMode: 'MANUAL' }));
           }}
           onWatch={() => {
@@ -437,6 +464,8 @@ export default function App() {
 
         <FlightModeBadge
           mode={gameState.flightMode}
+          assist={gameState.assist}
+          onToggleAssist={toggleAssist}
           status={apStatus}
           windEnabled={gameState.windEnabled}
           cameraMode={gameState.cameraMode}
