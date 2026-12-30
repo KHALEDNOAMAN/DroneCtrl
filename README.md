@@ -74,6 +74,19 @@ PID stack a pilot flies through by hand, so both modes share one controller and
 the tuning panel affects both. This waypoint implementation is simulator-only;
 the firmware does not read GPS coordinates or accept firmware waypoint missions.
 
+### Flying it yourself: Easy and Pro
+
+Manual flight starts in **Easy**. The sticks (or W/S, A/D, Space/Shift, Q/E)
+ask for a speed, not a bank angle. Let go and the drone brakes, holds its spot
+and holds its height, the way DJI's P mode does. Easy is a simulator assist
+built like the autopilot's outer loops, on top of the same attitude controller;
+`npm run check` flies it headless (take off, dash in gusting wind, let go,
+hand back to the autopilot) and fails if it drifts or loses height.
+
+**Pro** (press G, or tap EASY on the HUD) is the controller as the board flies
+it: the sticks set roll and pitch angles and the throttle sets thrust. On a
+phone each stick centres wherever your thumb lands in its half of the screen.
+
 ## 🛠️ Tech Stack
 
 | Layer | Technology |
